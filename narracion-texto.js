@@ -18,8 +18,10 @@ export function segmentosDevocional(p1 = {}, p2 = {}) {
     {tipo: "comentario", texto: ["Devocional.", conPausasNarracion(p1.fecha)].filter(Boolean).join("\n")},
     {tipo: "biblia", texto: p1.versiculo},
     {tipo: "comentario", texto: p1.cita},
-    {tipo: "comentario", texto: p2.reflexion ? "Reflexión: " + p2.reflexion : ""},
-    {tipo: "comentario", texto: p2.oracion ? "Oración: " + p2.oracion : ""}
+    {tipo: "comentario", texto: p2.reflexion?.trim() ? "Reflexión" : ""},
+    {tipo: "biblia", texto: p2.reflexion},
+    {tipo: "comentario", texto: p2.oracion?.trim() ? "Oración" : ""},
+    {tipo: "biblia", texto: p2.oracion}
   ];
   return segmentos.map(seg => ({...seg, texto: conPausasNarracion(seg.texto)})).filter(seg => seg.texto);
 }

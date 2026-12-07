@@ -1,3 +1,4 @@
+import { efectosPaleta, cuartoColorPaleta, colorPaleta, fondoPaletaCSS } from "./fondos-paleta.js?v=20261207-1";
 import { actualizarAdorno, activarAdorno, esperarAdorno } from "./adornos-editor.js?v=20261102-notas-compartir-7";
 import { interpretarMarkdownNota, enlaceNotaSeguro } from "./notas-markdown.js?v=20261119-notas-1";
 import { elegirResolucionImagen, dimensionesExportacion, conProgresoExportacion } from "./exportacion-imagen.js?v=20261102-agenda-imagenes-8";
@@ -6,7 +7,7 @@ import { normalizarUrlImagen, obtenerBlobImagen, subirArchivoR2 } from './carga-
 import { actualizarCapaTexturas, esperarCapaTexturas, montarControlesTextura, margenesTexturas,
   ajustarSeleccionTexturas, alternarTextura, prepararTexturasDiseno, ajustarOpacidadTextura,
   opacidadTexturaActiva } from "./texturas-editor.js?v=20261110-carga-2";
-import { elegirFondoEnPreview, cancelarFondoEnCarga, esperarFondoEnCarga, montarOpcionesColorEditor, aplicarColorEditor, colorEnCanvas, ordenarFondos, registrarUsoFondoGenerado, configurarUsoFondos, combinarUsoFondos, cargarFondoBlob, prepararMiniaturas, prepararGaleriaRecursos, marcarRecursosGaleria, fuentesEditorImagen, montarEditorTexto, aplicarFormatoSeleccion, alternarFormatoSeleccion, restaurarControlesTexto, aplicarSubrayadoTexto, desactivarEditorTexto, crearInstantaneaPreview, esperarFuentesPreview, dibujarCajaTexto, recuperarCajaTexto } from "./imagen-editor.js?v=20261111-editores-1";
+import { elegirFondoEnPreview, cancelarFondoEnCarga, esperarFondoEnCarga, montarOpcionesColorEditor, aplicarColorEditor, colorEnCanvas, ordenarFondos, registrarUsoFondoGenerado, configurarUsoFondos, combinarUsoFondos, cargarFondoBlob, prepararMiniaturas, prepararGaleriaRecursos, marcarRecursosGaleria, fuentesEditorImagen, montarEditorTexto, aplicarFormatoSeleccion, alternarFormatoSeleccion, restaurarControlesTexto, aplicarSubrayadoTexto, desactivarEditorTexto, crearInstantaneaPreview, esperarFuentesPreview, dibujarCajaTexto, recuperarCajaTexto } from "./imagen-editor.js?v=20261207-1";
 
 // ================= IMPORTS FIREBASE =================
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
@@ -1781,7 +1782,7 @@ function bibliaNuevoEstadoFondoDiseno() {
   return {
     // "imagen" = galería Paisajes/Acuarelas/Tarjetas
     // "plano" = 1 color
-    // "gradiente" = 2 o 3 colores
+    // "gradiente" = 2 a 4 colores
     baseTipo: "imagen",
 
     color1: "#ffffff",
@@ -1789,6 +1790,8 @@ function bibliaNuevoEstadoFondoDiseno() {
     color3: "#a6d0ff",
     usarColor2: false,
     usarColor3: false,
+    usarColor4: false,
+    color4: cuartoColorPaleta,
 
    gradienteForma: "vertical", // "vertical" | "horizontal" | "diagonal" | "radial" | "rombo" | "manchas"
 
@@ -5275,11 +5278,18 @@ function cargarFondos() {
       ></button>
     </span>
 
+    <span id="bibliaColor4Wrap" class="biblia-color-extra">
+      <input type="hidden" id="bibliaFondoColor4" value="${colorPaleta(fondoDisenoBiblia.color4, cuartoColorPaleta)}" oninput="actualizarFondoDisenoBibliaDesdeUI()">
+      <button type="button" id="bibliaFondoColor4Host" class="pickr-host biblia-color-host"
+        data-target="#bibliaFondoColor4" title="Cuarto color" aria-label="Cuarto color"></button>
+    </span>
+    <button type="button" id="btnBibliaColorQuitar" class="biblia-color-add"
+      onclick="bibliaQuitarColorFondo()" title="Quitar último color" aria-label="Quitar último color">
+      <i class="fa-solid fa-minus" aria-hidden="true"></i>
+    </button>
+
 <select id="bibliaGradienteForma" onchange="actualizarFondoDisenoBibliaDesdeUI()" title="Forma del degradado">
-  <option value="vertical">Vertical</option>
-  <option value="horizontal">Horizontal</option>
-  <option value="diagonal">Diagonal</option>
-  <option value="radial">Radial</option>
+  ${efectosPaleta.map(([id,nombre])=>`<option value="${id}">${nombre}</option>`).join("")}
   <option value="rombo">Rombo suave</option>
   <option value="manchas">Manchas</option>
 </select>
@@ -5395,7 +5405,7 @@ menuBtn.onclick = (e) => {
 
   setTimeout(() => {
     if (typeof initPickrEnHosts === "function") {
-      initPickrEnHosts("#bibliaFondoColor1Host, #bibliaFondoColor2Host, #bibliaFondoColor3Host");
+      initPickrEnHosts("#bibliaFondoColor1Host, #bibliaFondoColor2Host, #bibliaFondoColor3Host, #bibliaFondoColor4Host");
     }
 
     bibliaSincronizarControlesFondoDiseno();
@@ -5418,7 +5428,7 @@ function bibliaRgba(hex, alpha = 1){
   return `rgba(${r}, ${g}, ${b}, ${a})`;
 }
 
-function bibliaSvgRomboDifuminadoDataUrl(c1, c2, c3, usar3 = false){
+function bibliaSvgRomboDifuminadoDataUrl(c1, c2, c3, usar3 = false, c4 = null){
   c1 = bibliaHexSeguro(c1) || "#ffffff";
   c2 = bibliaHexSeguro(c2) || "#d1eeff";
   c3 = usar3 ? (bibliaHexSeguro(c3) || "#a6d0ff") : c2;
@@ -5437,7 +5447,7 @@ function bibliaSvgRomboDifuminadoDataUrl(c1, c2, c3, usar3 = false){
       <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="${c1}"/>
         <stop offset="52%" stop-color="${c1}"/>
-        <stop offset="100%" stop-color="${c3}" stop-opacity="0.26"/>
+        <stop offset="100%" stop-color="${c4 || c3}" stop-opacity="0.26"/>
       </linearGradient>
 
       <linearGradient id="romboGrad" x1="0" y1="0" x2="1" y2="1">
@@ -5486,48 +5496,33 @@ function bibliaSvgRomboDifuminadoDataUrl(c1, c2, c3, usar3 = false){
 }
 
 // ================= FONDO DISEÑADO BIBLIA =======================
-function bibliaCssGradienteDiseno() {
-  const c1 = bibliaHexSeguro(fondoDisenoBiblia.color1) || "#ffffff";
-  const c2 = bibliaHexSeguro(fondoDisenoBiblia.color2) || "#d1eeff";
-  const c3 = fondoDisenoBiblia.usarColor3
-    ? (bibliaHexSeguro(fondoDisenoBiblia.color3) || "#a6d0ff")
-    : c2;
+function coloresFondoBiblia() {
+  const estado=fondoDisenoBiblia;
+  const colores=[colorPaleta(estado.color1, "#ffffff"), colorPaleta(estado.color2, "#d1eeff")];
+  if(estado.usarColor3)colores.push(colorPaleta(estado.color3, "#a6d0ff"));
+  if(estado.usarColor3&&estado.usarColor4)colores.push(colorPaleta(estado.color4, cuartoColorPaleta));
+  return colores;
+}
 
-  const colores = fondoDisenoBiblia.usarColor3
-    ? `${c1}, ${c2}, ${c3}`
-    : `${c1}, ${c2}`;
-
-  switch (fondoDisenoBiblia.gradienteForma) {
-    case "horizontal":
-      return `linear-gradient(90deg, ${colores})`;
-
-    case "diagonal":
-      return `linear-gradient(135deg, ${colores})`;
-
-    case "radial":
-      return `radial-gradient(circle at center, ${colores})`;
-
+function bibliaCssGradienteDiseno(preview) {
+  const colores=coloresFondoBiblia();
+  const [c1,c2,c3=c2,c4]=colores;
+  const efecto=fondoDisenoBiblia.gradienteForma;
+  switch(efecto) {
     case "rombo":
-      return bibliaSvgRomboDifuminadoDataUrl(
-        c1,
-        c2,
-        c3,
-        !!fondoDisenoBiblia.usarColor3
-      );
-
+      return bibliaSvgRomboDifuminadoDataUrl(c1,c2,c3,colores.length>=3,c4);
     case "manchas":
       return [
         `radial-gradient(ellipse 82% 62% at 22% 24%, ${bibliaRgba(c2, .32)} 0%, ${bibliaRgba(c2, .22)} 30%, ${bibliaRgba(c2, .10)} 54%, transparent 78%)`,
         `radial-gradient(ellipse 82% 62% at 78% 24%, ${bibliaRgba(c3, .30)} 0%, ${bibliaRgba(c3, .20)} 31%, ${bibliaRgba(c3, .09)} 55%, transparent 79%)`,
         `radial-gradient(ellipse 86% 64% at 24% 76%, ${bibliaRgba(c3, .28)} 0%, ${bibliaRgba(c3, .18)} 32%, ${bibliaRgba(c3, .08)} 56%, transparent 80%)`,
-        `radial-gradient(ellipse 86% 64% at 76% 76%, ${bibliaRgba(c2, .28)} 0%, ${bibliaRgba(c2, .18)} 32%, ${bibliaRgba(c2, .08)} 56%, transparent 80%)`,
+        `radial-gradient(ellipse 86% 64% at 76% 76%, ${bibliaRgba(c4 || c2, .28)} 0%, ${bibliaRgba(c4 || c2, .18)} 32%, ${bibliaRgba(c4 || c2, .08)} 56%, transparent 80%)`,
         `radial-gradient(ellipse 90% 70% at 50% 50%, ${bibliaRgba(c2, .14)} 0%, ${bibliaRgba(c3, .10)} 38%, transparent 74%)`,
         `linear-gradient(180deg, ${c1} 0%, ${bibliaRgba(c1, .96)} 48%, ${c1} 100%)`
       ].join(",");
 
-    case "vertical":
     default:
-      return `linear-gradient(180deg, ${colores})`;
+      return fondoPaletaCSS(colores,efecto,preview.clientWidth||260,preview.clientHeight||260);
   }
 }
 
@@ -5577,14 +5572,12 @@ function bibliaAplicarFondoAlPreview(previewImagen) {
     previewImagen.style.backgroundColor = fondoDisenoBiblia.color1 || "#ffffff";
 
     if (fondoDisenoBiblia.baseTipo === "gradiente") {
-      previewImagen.style.backgroundImage = bibliaCssGradienteDiseno();
+      previewImagen.style.backgroundImage = bibliaCssGradienteDiseno(previewImagen);
 
       if (fondoDisenoBiblia.gradienteForma === "manchas") {
         previewImagen.style.backgroundSize = "125% 125%, 125% 125%, 130% 130%, 130% 130%, 135% 135%, cover";
-      } else if (fondoDisenoBiblia.gradienteForma === "rombo") {
-        previewImagen.style.backgroundSize = "100% 100%";
       } else {
-        previewImagen.style.backgroundSize = "cover";
+        previewImagen.style.backgroundSize = "100% 100%";
       }
 
       previewImagen.style.backgroundPosition = "center";
@@ -5658,6 +5651,7 @@ function bibliaSincronizarControlesFondoDiseno() {
   const color1 = document.getElementById("bibliaFondoColor1");
   const color2 = document.getElementById("bibliaFondoColor2");
   const color3 = document.getElementById("bibliaFondoColor3");
+  const color4 = document.getElementById("bibliaFondoColor4");
   const forma = document.getElementById("bibliaGradienteForma");
   const adornoTam = document.getElementById("bibliaAdornoTamano");
   const adornoOp = document.getElementById("bibliaAdornoOpacidad");
@@ -5669,10 +5663,12 @@ function bibliaSincronizarControlesFondoDiseno() {
   if (color1) color1.value = fondoDisenoBiblia.color1;
   if (color2) color2.value = fondoDisenoBiblia.color2;
   if (color3) color3.value = fondoDisenoBiblia.color3;
+  if (color4) color4.value = fondoDisenoBiblia.color4;
 
   bibliaSincronizarHostPickrFondo("bibliaFondoColor1Host", fondoDisenoBiblia.color1);
   bibliaSincronizarHostPickrFondo("bibliaFondoColor2Host", fondoDisenoBiblia.color2);
   bibliaSincronizarHostPickrFondo("bibliaFondoColor3Host", fondoDisenoBiblia.color3);
+  bibliaSincronizarHostPickrFondo("bibliaFondoColor4Host", fondoDisenoBiblia.color4);
 
   if (forma) {
     forma.value = fondoDisenoBiblia.gradienteForma;
@@ -5694,18 +5690,16 @@ function bibliaSincronizarControlesFondoDiseno() {
     color3Wrap.style.display = fondoDisenoBiblia.usarColor3 ? "inline-flex" : "none";
   }
 
+  const color4Wrap = document.getElementById("bibliaColor4Wrap");
+  const btnQuitar = document.getElementById("btnBibliaColorQuitar");
+  if (color4Wrap) color4Wrap.style.display = fondoDisenoBiblia.usarColor4 ? "inline-flex" : "none";
   if (btnAdd) {
-    if (!fondoDisenoBiblia.usarColor2) {
-      btnAdd.innerHTML = '<i class="fa-solid fa-plus"></i>';
-      btnAdd.title = "Agregar segundo color";
-    } else if (!fondoDisenoBiblia.usarColor3) {
-      btnAdd.innerHTML = '<i class="fa-solid fa-plus"></i>';
-      btnAdd.title = "Agregar tercer color";
-    } else {
-      btnAdd.innerHTML = '<i class="fa-solid fa-minus"></i>';
-      btnAdd.title = "Volver a un solo color";
-    }
+    btnAdd.style.display = fondoDisenoBiblia.usarColor4 ? "none" : "";
+    btnAdd.title = !fondoDisenoBiblia.usarColor2 ? "Agregar segundo color"
+      : !fondoDisenoBiblia.usarColor3 ? "Agregar tercer color" : "Agregar cuarto color";
+    btnAdd.setAttribute("aria-label",btnAdd.title);
   }
+  if (btnQuitar) btnQuitar.style.display = fondoDisenoBiblia.usarColor2 ? "" : "none";
 
   bibliaActualizarGaleriaFondoVisible();
 }
@@ -6027,18 +6021,19 @@ window.bibliaTogglePaletaFondo = function() {
 
 window.bibliaAgregarColorFondo = function() {
   cancelarFondoEnCarga(document.getElementById("previewImagen"));
-  if (!fondoDisenoBiblia.usarColor2) {
-    fondoDisenoBiblia.usarColor2 = true;
-    fondoDisenoBiblia.baseTipo = "gradiente";
-  } else if (!fondoDisenoBiblia.usarColor3) {
-    fondoDisenoBiblia.usarColor3 = true;
-    fondoDisenoBiblia.baseTipo = "gradiente";
-  } else {
-    fondoDisenoBiblia.usarColor2 = false;
-    fondoDisenoBiblia.usarColor3 = false;
-    fondoDisenoBiblia.baseTipo = "plano";
-  }
+  if (!fondoDisenoBiblia.usarColor2) fondoDisenoBiblia.usarColor2 = true;
+  else if (!fondoDisenoBiblia.usarColor3) fondoDisenoBiblia.usarColor3 = true;
+  else fondoDisenoBiblia.usarColor4 = true;
+  fondoDisenoBiblia.baseTipo = "gradiente";
+  bibliaSincronizarControlesFondoDiseno();
+  actualizarPreview();
+};
 
+window.bibliaQuitarColorFondo = function() {
+  if (fondoDisenoBiblia.usarColor4) fondoDisenoBiblia.usarColor4 = false;
+  else if (fondoDisenoBiblia.usarColor3) fondoDisenoBiblia.usarColor3 = false;
+  else fondoDisenoBiblia.usarColor2 = false;
+  fondoDisenoBiblia.baseTipo = fondoDisenoBiblia.usarColor2 ? "gradiente" : "plano";
   bibliaSincronizarControlesFondoDiseno();
   actualizarPreview();
 };
@@ -6062,6 +6057,7 @@ window.setTipoBaseFondoBiblia = function(tipo) {
 window.toggleTercerColorBiblia = function() {
   fondoDisenoBiblia.usarColor2 = true;
   fondoDisenoBiblia.usarColor3 = !fondoDisenoBiblia.usarColor3;
+  if (!fondoDisenoBiblia.usarColor3) fondoDisenoBiblia.usarColor4 = false;
   fondoDisenoBiblia.baseTipo = "gradiente";
 
   bibliaSincronizarControlesFondoDiseno();
@@ -6072,6 +6068,7 @@ window.actualizarFondoDisenoBibliaDesdeUI = function() {
   const color1 = document.getElementById("bibliaFondoColor1");
   const color2 = document.getElementById("bibliaFondoColor2");
   const color3 = document.getElementById("bibliaFondoColor3");
+  const color4 = document.getElementById("bibliaFondoColor4");
   const forma = document.getElementById("bibliaGradienteForma");
   const adornoTam = document.getElementById("bibliaAdornoTamano");
   const adornoOp = document.getElementById("bibliaAdornoOpacidad");
@@ -6079,6 +6076,7 @@ window.actualizarFondoDisenoBibliaDesdeUI = function() {
   if (color1) fondoDisenoBiblia.color1 = color1.value || "#ffffff";
   if (color2) fondoDisenoBiblia.color2 = color2.value || "#d1eeff";
   if (color3) fondoDisenoBiblia.color3 = color3.value || "#a6d0ff";
+  if (color4) fondoDisenoBiblia.color4 = colorPaleta(color4.value, cuartoColorPaleta);
   if (forma) fondoDisenoBiblia.gradienteForma = forma.value || "vertical";
 
   if (adornoTam) fondoDisenoBiblia.adornoTamano = Number(adornoTam.value || 70);
@@ -7397,6 +7395,11 @@ async function generarImagenFinal(opts = {}) {
     const fondoCapturado = esBiblia && fondoDisenoBiblia.baseTipo === "imagen" && fondoFinalBlobUrl
       ? fondoFinal : null;
     const medida=dimensionesExportacion(bibliaFormatoExportacion(),ancho);
+    if (esBiblia && fondoDisenoBiblia.baseTipo === "gradiente" &&
+        efectosPaleta.some(([id])=>id===fondoDisenoBiblia.gradienteForma)) {
+      const fondo=fondoPaletaCSS(coloresFondoBiblia(),fondoDisenoBiblia.gradienteForma,medida.width,medida.height,true);
+      instantanea.stage.style.setProperty("background-image",fondo,"important");
+    }
     const textura=instantanea.stage.querySelector('#bibliaFondoTexturaLayer') || instantanea.get(document.getElementById('bibliaFondoTexturaLayer'));
     if(textura){
       await actualizarCapaTexturas(textura,{
@@ -15548,7 +15551,7 @@ window.mostrarIglesiaSub = (sub) => {
 // ================= SELECTOR DE COLORES REUTILIZABLE =====  
 setTimeout(() => {
 initPickrEnHosts(
-  "#personalizarColorHost, #personalizarOutlineHost, #marcadorColorHost, #dev1ColorHost, #dev1OutlineColorHost, #dev1OpColorHost, #dev2ColorHost, #dev2OutlineColorHost, #colorFondoPlanoHost, #dev2FondoHost, #colorOpacidadBibliaHost, #colorFondoAppHost, #colorTextoAppHost, #bibliaFondoColor1Host, #bibliaFondoColor2Host, #bibliaFondoColor3Host"
+  "#personalizarColorHost, #personalizarOutlineHost, #marcadorColorHost, #dev1ColorHost, #dev1OutlineColorHost, #dev1OpColorHost, #dev2ColorHost, #dev2OutlineColorHost, #colorFondoPlanoHost, #dev2FondoHost, #colorOpacidadBibliaHost, #colorFondoAppHost, #colorTextoAppHost, #bibliaFondoColor1Host, #bibliaFondoColor2Host, #bibliaFondoColor3Host, #bibliaFondoColor4Host"
 );
 }, 0);
 

@@ -1,4 +1,4 @@
-import {conPausasNarracion, VOZ_VERSICULO_DEVOCIONAL, VOZ_COMENTARIO_NARRACION} from "./narracion-texto.js?v=20261124-1";
+import {conPausasNarracion, VOZ_VERSICULO_DEVOCIONAL, VOZ_COMENTARIO_NARRACION} from "./narracion-texto.js?v=20261207-1";
 // biblia.audio.js
 document.addEventListener("DOMContentLoaded", () => {
   // ✅ Si no existe el modal de audio, no hacemos nada

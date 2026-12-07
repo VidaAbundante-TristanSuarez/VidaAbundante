@@ -1,12 +1,13 @@
+import { efectosPaleta, cuartoColorPaleta, colorPaleta, fondoPaletaCSS, dibujarFondoPaleta } from "./fondos-paleta.js?v=20261207-1";
 import { subirArchivoR2, normalizarUrlImagen, urlMiniaturaImagen, vistaArchivadaImagen } from "./carga-imagenes.js?v=20261109-medios-1";
-import {segmentosDevocional, VOZ_VERSICULO_DEVOCIONAL, VOZ_COMENTARIO_NARRACION} from "./narracion-texto.js?v=20261124-1";
+import {segmentosDevocional, VOZ_VERSICULO_DEVOCIONAL, VOZ_COMENTARIO_NARRACION} from "./narracion-texto.js?v=20261207-1";
 import { actualizarAdorno, activarAdorno, esperarAdorno } from "./adornos-editor.js?v=20261102-notas-compartir-7";
 import { elegirResolucionImagen, dimensionesExportacion, conProgresoExportacion } from "./exportacion-imagen.js?v=20261102-notas-compartir-7";
 import { actualizarCapaTexturas, esperarCapaTexturas, montarControlesTextura, margenesTexturas, cargarTextura, dibujarTexturas,
   ajustarSeleccionTexturas, alternarTextura, prepararTexturasDiseno, ajustarOpacidadTextura,
   opacidadTexturaActiva } from "./texturas-editor.js?v=20261110-carga-2";
-import { elegirFondoEnPreview, cancelarFondoEnCarga, esperarFondoEnCarga, montarOpcionesColorEditor, abrirOpcionesColorEditor, aplicarColorEditor, colorEnCanvas, ordenarFondos, registrarUsoFondoGenerado, prepararGaleriaRecursos, marcarRecursosGaleria, fuentesEditorImagen, montarEditorTexto, aplicarCajaTexto, aplicarFormatoSeleccion, alternarFormatoSeleccion, restaurarControlesTexto, aplicarSubrayadoTexto, crearInstantaneaPreview, esperarFuentesPreview, recuperarCajaTexto } from "./imagen-editor.js?v=20261111-editores-1";
-import { dibujarCajaTexto } from "./imagen-editor.js?v=20261111-editores-1";
+import { elegirFondoEnPreview, cancelarFondoEnCarga, esperarFondoEnCarga, montarOpcionesColorEditor, abrirOpcionesColorEditor, aplicarColorEditor, colorEnCanvas, ordenarFondos, registrarUsoFondoGenerado, prepararGaleriaRecursos, marcarRecursosGaleria, fuentesEditorImagen, montarEditorTexto, aplicarCajaTexto, aplicarFormatoSeleccion, alternarFormatoSeleccion, restaurarControlesTexto, aplicarSubrayadoTexto, crearInstantaneaPreview, esperarFuentesPreview, recuperarCajaTexto } from "./imagen-editor.js?v=20261207-1";
+import { dibujarCajaTexto } from "./imagen-editor.js?v=20261207-1";
 
 // devocionales.js (NUEVO LIMPIO)
 // ✅ OCR + Recorte + Modal 3 fases (9:9 + 9:7 => 9:16)
@@ -127,11 +128,13 @@ op: 0.35,
   fondoColor: "#ffffff",
 gradienteColor2: "#d1eeff",
 gradienteColor3: "#a6d0ff",
+gradienteColor4: cuartoColorPaleta,
 
 // ✅ Fase 2: color 1 siempre visible.
 // Color 2 y 3 se agregan con +
 usarColor2: false,
 usarColor3: false,
+usarColor4: false,
 
 gradienteForma: "vertical",
     tabActiva: "fondo",         // "fondo" | "textura" | "adorno"
@@ -222,6 +225,8 @@ DEV.f2.gradienteColor2 = "#d1eeff";
 DEV.f2.gradienteColor3 = "#a6d0ff";
 DEV.f2.usarColor2 = false;
 DEV.f2.usarColor3 = false;
+DEV.f2.usarColor4 = false;
+DEV.f2.gradienteColor4 = cuartoColorPaleta;
 DEV.f2.gradienteForma = "vertical";
   DEV.f2.tabActiva = "fondo";
   DEV.f2.texturasUrls = [];
@@ -263,6 +268,7 @@ DEV.f2.style = { upper:false, bold:false, italic:false, underline:false };
   setVal("dev2Fondo", "#ffffff");
   setVal("dev2GradColor2", "#d1eeff");
   setVal("dev2GradColor3", "#a6d0ff");
+  setVal("dev2GradColor4", cuartoColorPaleta);
   setVal("dev2Color", "#000000");
    setVal("dev2OutlineColor", "");
 setVal("dev2TexturaOp", "0.22");
@@ -3246,7 +3252,7 @@ function devCambiarTexturas(){
   dev2ActualizarTexturas();
 }
 
-function devSvgRomboDifuminadoDataUrl(c1, c2, c3, usar3 = false){
+function devSvgRomboDifuminadoDataUrl(c1, c2, c3, usar3 = false, c4 = null){
   c1 = devHexSeguro(c1) || "#ffffff";
   c2 = devHexSeguro(c2) || "#d1eeff";
   c3 = usar3 ? (devHexSeguro(c3) || "#a6d0ff") : c2;
@@ -3265,7 +3271,7 @@ function devSvgRomboDifuminadoDataUrl(c1, c2, c3, usar3 = false){
       <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="${c1}"/>
         <stop offset="52%" stop-color="${c1}"/>
-        <stop offset="100%" stop-color="${c3}" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="${c4 || c3}" stop-opacity="0.28"/>
       </linearGradient>
 
       <linearGradient id="romboGrad" x1="0" y1="0" x2="1" y2="1">
@@ -3320,46 +3326,31 @@ function devSvgRomboDifuminadoDataUrl(c1, c2, c3, usar3 = false){
 // ================= FASE 2: FONDO DISEÑADO COMPACTO =================
 // Fase 2 ya era el bloque diseñado del devocional: no agregamos toggle.
 // Conservamos fondo plano/textura/adorno y sumamos degradado sin mezclar Fase 1.
-function dev2GradienteCSS(st = DEV.f2){
-  const c1 = devHexSeguro(st.fondoColor) || "#ffffff";
-  const c2 = devHexSeguro(st.gradienteColor2) || "#d1eeff";
-  const c3 = st.usarColor3
-    ? (devHexSeguro(st.gradienteColor3) || "#a6d0ff")
-    : c2;
+function dev2ColoresFondo(st=DEV.f2) {
+  const colores=[colorPaleta(st.fondoColor, "#ffffff"),colorPaleta(st.gradienteColor2, "#d1eeff")];
+  if(st.usarColor3)colores.push(colorPaleta(st.gradienteColor3, "#a6d0ff"));
+  if(st.usarColor3&&st.usarColor4)colores.push(colorPaleta(st.gradienteColor4, cuartoColorPaleta));
+  return colores;
+}
 
-  const colores = st.usarColor3
-    ? `${c1}, ${c2}, ${c3}`
-    : `${c1}, ${c2}`;
-
-  switch (st.gradienteForma) {
-    case "horizontal":
-      return `linear-gradient(90deg, ${colores})`;
-
-    case "diagonal":
-      return `linear-gradient(135deg, ${colores})`;
-
-    case "radial":
-      return `radial-gradient(circle at center, ${colores})`;
-
-    // ✅ rombo real tipo 🔷, difuminado y sin forma de X
+function dev2GradienteCSS(el,st) {
+  const colores=dev2ColoresFondo(st);
+  const [c1,c2,c3=c2,c4]=colores;
+  switch(st.gradienteForma) {
     case "rombo":
-      return devSvgRomboDifuminadoDataUrl(c1, c2, c3, !!st.usarColor3);
-
-    // ✅ nuevo: difuminado tipo manchas suaves
-    // ✅ manchas más difuminadas, amplias y parejas
+      return devSvgRomboDifuminadoDataUrl(c1,c2,c3,colores.length>=3,c4);
     case "manchas":
       return [
         `radial-gradient(ellipse 82% 62% at 22% 24%, ${devRgba(c2, .32)} 0%, ${devRgba(c2, .22)} 30%, ${devRgba(c2, .10)} 54%, transparent 78%)`,
         `radial-gradient(ellipse 82% 62% at 78% 24%, ${devRgba(c3, .30)} 0%, ${devRgba(c3, .20)} 31%, ${devRgba(c3, .09)} 55%, transparent 79%)`,
         `radial-gradient(ellipse 86% 64% at 24% 76%, ${devRgba(c3, .28)} 0%, ${devRgba(c3, .18)} 32%, ${devRgba(c3, .08)} 56%, transparent 80%)`,
-        `radial-gradient(ellipse 86% 64% at 76% 76%, ${devRgba(c2, .28)} 0%, ${devRgba(c2, .18)} 32%, ${devRgba(c2, .08)} 56%, transparent 80%)`,
+        `radial-gradient(ellipse 86% 64% at 76% 76%, ${devRgba(c4 || c2, .28)} 0%, ${devRgba(c4 || c2, .18)} 32%, ${devRgba(c4 || c2, .08)} 56%, transparent 80%)`,
         `radial-gradient(ellipse 90% 70% at 50% 50%, ${devRgba(c2, .14)} 0%, ${devRgba(c3, .10)} 38%, transparent 74%)`,
         `linear-gradient(180deg, ${c1} 0%, ${devRgba(c1, .96)} 48%, ${c1} 100%)`
       ].join(",");
 
-    case "vertical":
     default:
-      return `linear-gradient(180deg, ${colores})`;
+      return fondoPaletaCSS(colores,st.gradienteForma,el.clientWidth||320,el.clientHeight||249);
   }
 }
 
@@ -3371,19 +3362,15 @@ function dev2AplicarFondoBase(el, st = DEV.f2){
   el.style.backgroundColor = st.fondoColor || "#ffffff";
 
   el.style.backgroundImage = tieneMezcla
-    ? dev2GradienteCSS(st)
+    ? dev2GradienteCSS(el,st)
     : "none";
 
   if (tieneMezcla && st.gradienteForma === "manchas") {
     // ✅ manchas más grandes, suaves y parejas
     el.style.backgroundSize = "125% 125%, 125% 125%, 130% 130%, 130% 130%, 135% 135%, cover";
     el.style.backgroundPosition = "center";
-  } else if (tieneMezcla && st.gradienteForma === "rombo") {
-    // ✅ el SVG ya trae el rombo entero
-    el.style.backgroundSize = "100% 100%";
-    el.style.backgroundPosition = "center";
   } else {
-    el.style.backgroundSize = "cover";
+    el.style.backgroundSize = tieneMezcla ? "100% 100%" : "cover";
     el.style.backgroundPosition = "center";
   }
 
@@ -3407,12 +3394,14 @@ function dev2SyncPickrHost(hostId, hex){
 function dev2InputColorFondo(indice){
   if (indice === 2) return $("dev2GradColor2");
   if (indice === 3) return $("dev2GradColor3");
+  if (indice === 4) return $("dev2GradColor4");
   return $("dev2Fondo");
 }
 
 function dev2HostColorFondo(indice){
   if (indice === 2) return $("dev2GradColor2Host");
   if (indice === 3) return $("dev2GradColor3Host");
+  if (indice === 4) return $("dev2GradColor4Host");
   return $("dev2FondoHost");
 }
 
@@ -3426,6 +3415,9 @@ function dev2SetColorFondo(indice, hex){
     DEV.f2.usarColor2 = true;
     DEV.f2.usarColor3 = true;
     DEV.f2.gradienteColor3 = color;
+  } else if (indice === 4) {
+    DEV.f2.usarColor2 = DEV.f2.usarColor3 = DEV.f2.usarColor4 = true;
+    DEV.f2.gradienteColor4 = color;
   } else {
     DEV.f2.fondoColor = color;
   }
@@ -3435,12 +3427,8 @@ function dev2SetColorFondo(indice, hex){
   const inp = dev2InputColorFondo(indice);
   if (inp) inp.value = color;
 
-  const host =
-    indice === 2 ? "dev2GradColor2Host" :
-    indice === 3 ? "dev2GradColor3Host" :
-    "dev2FondoHost";
-
-  dev2SyncPickrHost(host, color);
+  const host=dev2HostColorFondo(indice);
+  if(host)dev2SyncPickrHost(host.id,color);
 
   dev2ActualizarPanelUI();
   devRenderFase(2);
@@ -3469,11 +3457,12 @@ function dev2AsegurarBotonColor2(){
   host1.insertAdjacentElement("afterend", btn);
 }
 
-function dev2AsegurarOpcionRombo(){
+function dev2AsegurarOpcionesPaleta(){
   const sel = $("dev2GradForma");
   if (!sel) return;
 
   const extras = [
+    ...efectosPaleta.map(([value,text])=>({value,text})),
     { value: "rombo", text: "Rombo suave" },
     { value: "manchas", text: "Manchas" }
   ];
@@ -3506,7 +3495,7 @@ window.dev2AbrirOpcionesColorFondo = function(indice = 1){
 };
 
 function dev2InterceptarHostsColorFondo(){
-  for (const indice of [1, 2, 3]) {
+  for (const indice of [1, 2, 3, 4]) {
     montarOpcionesColorEditor(dev2HostColorFondo(indice), () => dev2OpcionesColorFondo(indice));
   }
 }
@@ -3651,7 +3640,7 @@ function dev2ActualizarPanelUI(){
     : "fondo";
 
 dev2AsegurarBotonColor2();
-dev2AsegurarOpcionRombo();
+dev2AsegurarOpcionesPaleta();
 dev2InterceptarHostsColorFondo();
 dev2CompactarFilaTexto();
 dev2AsegurarSlidersAdorno();
@@ -3667,7 +3656,7 @@ activarAdorno($("dev2Preview"),tab==="adorno");
   });
 
   // ✅ Ya no hay dos modos visibles. Internamente:
-  // 1 color = fondo plano, 2/3 colores = mezcla/degradado.
+  // 1 color = fondo plano, 2 a 4 colores = mezcla/degradado.
   st.baseTipo = st.usarColor2 ? "gradiente" : "plano";
 
   const btnPlano = $("dev2BtnPlano");
@@ -3716,24 +3705,28 @@ activarAdorno($("dev2Preview"),tab==="adorno");
       : "none";
   }
 
-  const btnMas = $("dev2BtnColor3");
-  if (btnMas) {
-    btnMas.style.display = st.usarColor2 ? "inline-flex" : "none";
-
-    btnMas.classList.toggle("activo", !!st.usarColor3);
-    btnMas.title = st.usarColor3 ? "Quitar tercer color" : "Agregar tercer color";
+  const color4Wrap = $("dev2Color4Wrap");
+  const btnAgregar = $("dev2BtnAgregarColor");
+  const btnQuitar = $("dev2BtnQuitarColor");
+  if(color4Wrap)color4Wrap.style.display=st.usarColor3&&st.usarColor4?"inline-flex":"none";
+  if(btnAgregar){
+    btnAgregar.style.display=st.usarColor2&&!st.usarColor4?"inline-flex":"none";
+    btnAgregar.title=st.usarColor3?"Agregar cuarto color":"Agregar tercer color";
+    btnAgregar.setAttribute("aria-label",btnAgregar.title);
   }
+  if(btnQuitar)btnQuitar.style.display=st.usarColor2?"inline-flex":"none";
 
   const forma = $("dev2GradForma");
   if (forma) {
     forma.style.display = st.usarColor2 ? "inline-flex" : "none";
 
-    if (!forma.value) forma.value = st.gradienteForma || "vertical";
+    forma.value = st.gradienteForma || "vertical";
   }
 
   dev2SyncPickrHost("dev2FondoHost", st.fondoColor || "#ffffff");
   dev2SyncPickrHost("dev2GradColor2Host", st.gradienteColor2 || "#d1eeff");
   dev2SyncPickrHost("dev2GradColor3Host", st.gradienteColor3 || "#a6d0ff");
+  dev2SyncPickrHost("dev2GradColor4Host", st.gradienteColor4 || cuartoColorPaleta);
 }
 
 window.dev2MostrarTab = function(tab){
@@ -3748,14 +3741,19 @@ window.dev2ElegirBase = function(tipo){
   devRenderFase(2);
 };
 
-window.dev2ToggleColor3 = function(){
-  if (!DEV.f2.usarColor2) {
-    DEV.f2.usarColor2 = true;
-  } else {
-    DEV.f2.usarColor3 = !DEV.f2.usarColor3;
-  }
+window.dev2AgregarColorFondo = function(){
+  if(!DEV.f2.usarColor3)DEV.f2.usarColor3=true;
+  else DEV.f2.usarColor4=true;
+  DEV.f2.userChanged=true;
+  dev2ActualizarPanelUI();
+  devRenderFase(2);
+};
 
-  DEV.f2.userChanged = true;
+window.dev2QuitarColorFondo = function(){
+  if(DEV.f2.usarColor4)DEV.f2.usarColor4=false;
+  else if(DEV.f2.usarColor3)DEV.f2.usarColor3=false;
+  else DEV.f2.usarColor2=false;
+  DEV.f2.userChanged=true;
   dev2ActualizarPanelUI();
   devRenderFase(2);
 };
@@ -4508,19 +4506,6 @@ function devCanvasDibujarFase1Texto(ctx){
   dibujarBase(p1.direccion || "", 95.98, 34, 700, 1, 3);
 }
 
-function devCanvasAgregarStops(grad, colores){
-  if (colores.length <= 1) {
-    grad.addColorStop(0, colores[0] || "#ffffff");
-    grad.addColorStop(1, colores[0] || "#ffffff");
-  } else if (colores.length === 2) {
-    grad.addColorStop(0, colores[0]);
-    grad.addColorStop(1, colores[1]);
-  } else {
-    grad.addColorStop(0, colores[0]);
-    grad.addColorStop(0.5, colores[1]);
-    grad.addColorStop(1, colores[2]);
-  }
-}
 
 function devCanvasManchaEliptica(ctx, cx, cy, rx, ry, stops){
   ctx.save();
@@ -4543,11 +4528,8 @@ function devCanvasUrlDesdeCssUrl(cssUrl){
 
 async function devCanvasDibujarFondoF2(ctx, w, h, romboImg = null){
   const st = DEV.f2;
-  const c1 = devHexSeguro(st.fondoColor) || "#ffffff";
-  const c2 = devHexSeguro(st.gradienteColor2) || "#d1eeff";
-  const c3 = st.usarColor3
-    ? (devHexSeguro(st.gradienteColor3) || "#a6d0ff")
-    : c2;
+  const colores=dev2ColoresFondo(st);
+  const [c1,c2,c3=c2,c4]=colores;
 
   ctx.save();
   ctx.fillStyle = c1;
@@ -4570,7 +4552,7 @@ async function devCanvasDibujarFondoF2(ctx, w, h, romboImg = null){
       [0, devRgba(c2,.14)], [.38, devRgba(c3,.10)], [.74, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0)"]
     ]);
     devCanvasManchaEliptica(ctx, w*0.76, h*0.76, w*1.08, h*0.80, [
-      [0, devRgba(c2,.28)], [.32, devRgba(c2,.18)], [.56, devRgba(c2,.08)], [.80, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0)"]
+      [0, devRgba(c4||c2,.28)], [.32, devRgba(c4||c2,.18)], [.56, devRgba(c4||c2,.08)], [.80, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0)"]
     ]);
     devCanvasManchaEliptica(ctx, w*0.24, h*0.76, w*1.08, h*0.80, [
       [0, devRgba(c3,.28)], [.32, devRgba(c3,.18)], [.56, devRgba(c3,.08)], [.80, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0)"]
@@ -4585,20 +4567,7 @@ async function devCanvasDibujarFondoF2(ctx, w, h, romboImg = null){
     return;
   }
 
-  let grad;
-  if (st.gradienteForma === "horizontal") {
-    grad = ctx.createLinearGradient(0, 0, w, 0);
-  } else if (st.gradienteForma === "diagonal") {
-    grad = ctx.createLinearGradient(0, 0, w, h);
-  } else if (st.gradienteForma === "radial") {
-    grad = ctx.createRadialGradient(w/2, h/2, 0, w/2, h/2, Math.hypot(w/2, h/2));
-  } else {
-    grad = ctx.createLinearGradient(0, 0, 0, h);
-  }
-
-  devCanvasAgregarStops(grad, st.usarColor3 ? [c1,c2,c3] : [c1,c2]);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, w, h);
+  dibujarFondoPaleta(ctx,w,h,colores,st.gradienteForma);
   ctx.restore();
 }
 
@@ -4666,14 +4635,9 @@ async function devRenderFinalCanvasDirectoAPK(cFinal, ctx, W = 1080, H = 1920, o
 
   let romboUrl = "";
   if (DEV.f2.usarColor2 && DEV.f2.gradienteForma === "rombo") {
-    const c1 = devHexSeguro(DEV.f2.fondoColor) || "#ffffff";
-    const c2 = devHexSeguro(DEV.f2.gradienteColor2) || "#d1eeff";
-    const c3 = DEV.f2.usarColor3
-      ? (devHexSeguro(DEV.f2.gradienteColor3) || "#a6d0ff")
-      : c2;
-    romboUrl = devCanvasUrlDesdeCssUrl(
-      devSvgRomboDifuminadoDataUrl(c1, c2, c3, !!DEV.f2.usarColor3)
-    );
+    const colores=dev2ColoresFondo();
+    const [c1,c2,c3=c2,c4]=colores;
+    romboUrl=devCanvasUrlDesdeCssUrl(devSvgRomboDifuminadoDataUrl(c1,c2,c3,colores.length>=3,c4));
   }
 
   informar("Cargando recursos elegidos");
@@ -5030,7 +4994,7 @@ $("devBtnCuentagotasF2")?.closest(".dev2-eyedropper-row")?.remove();
 
 if (typeof window.initPickrEnHosts === "function") {
   window.initPickrEnHosts(
-    "#dev2FondoHost, #dev2GradColor2Host, #dev2GradColor3Host, #dev2ColorHost, #dev2OutlineColorHost"
+    "#dev2FondoHost, #dev2GradColor2Host, #dev2GradColor3Host, #dev2GradColor4Host, #dev2ColorHost, #dev2OutlineColorHost"
   );
 }
 
@@ -5355,6 +5319,9 @@ if (gradColor3) {
     devRenderFase(2);
   });
 }
+
+  const gradColor4=$("dev2GradColor4");
+  gradColor4?.addEventListener("input",()=>dev2SetColorFondo(4,gradColor4.value));
 
   const gradForma = $("dev2GradForma");
   if (gradForma) {
