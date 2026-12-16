@@ -1,5 +1,5 @@
 import { efectosPaleta, cuartoColorPaleta, colorPaleta, fondoPaletaCSS, dibujarFondoPaleta } from "./fondos-paleta.js?v=20261207-1";
-import { sombraIluminacionTexto, suavizarUnionFondos } from "./efectos-devocional.js?v=20261216-3";
+import { sombraIluminacionTexto, suavizarUnionFondos } from "./efectos-devocional.js?v=20261216-4";
 import { extraerPaletaFondo, armonizarPaletaFondo, encuadrarFondo, dibujarFotoFondo,
   crearFotoDifuminada, crearManchasSuaves } from "./fondos-armonizados.js?v=20261216-2";
 import { subirArchivoR2, normalizarUrlImagen, urlMiniaturaImagen, vistaArchivadaImagen } from "./carga-imagenes.js?v=20261109-medios-1";

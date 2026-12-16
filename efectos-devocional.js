@@ -5,10 +5,18 @@ export function sombraIluminacionTexto(iluminacion = {}, escala = 1) {
   if (!opacidad) return '';
   const color = /^#[\da-f]{6}$/i.test(iluminacion.color || '') ? iluminacion.color : '#ffffff';
   const rgb = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
-  const radio = 10 * Math.max(.01, Number(escala) || 1);
-  // Una sombra centrada y translúcida sigue los glifos, también en palabras
-  // con fuentes, tamaños, negrita, cursiva o subrayado diferentes.
-  return `0 0 ${radio.toFixed(2)}px rgba(${rgb.join(',')},${opacidad})`;
+  const s = Math.max(.01, Number(escala) || 1);
+  const px = valor => `${(valor * s).toFixed(2)}px`;
+  const colorLuz = `rgba(${rgb.join(',')},${opacidad})`;
+  // Una sola sombra difusa quedaba casi oculta bajo el contorno existente.
+  // Este núcleo ensancha la silueta de cada glifo; la luz exterior le da
+  // suavidad sin depender de aumentar el desenfoque y perder intensidad.
+  const nucleo = Array.from({length:8}, (_, i) => {
+    const angulo = i * Math.PI / 4;
+    return `${px(Math.cos(angulo) * 7)} ${px(Math.sin(angulo) * 7)} ${px(3)} ${colorLuz}`;
+  });
+  return [...nucleo, `0 0 ${px(12)} ${colorLuz}`,
+    `0 0 ${px(24)} rgba(${rgb.join(',')},${opacidad * .75})`].join(',');
 }
 
 // Mezcla las dos superficies reales: sirve con foto recortada, difuminada,
