@@ -1,4 +1,5 @@
 import { efectosPaleta, cuartoColorPaleta, colorPaleta, fondoPaletaCSS, dibujarFondoPaleta } from "./fondos-paleta.js?v=20261207-1";
+import { sombraIluminacionTexto, suavizarUnionFondos } from "./efectos-devocional.js?v=20261216-3";
 import { extraerPaletaFondo, armonizarPaletaFondo, encuadrarFondo, dibujarFotoFondo,
   crearFotoDifuminada, crearManchasSuaves } from "./fondos-armonizados.js?v=20261216-2";
 import { subirArchivoR2, normalizarUrlImagen, urlMiniaturaImagen, vistaArchivadaImagen } from "./carga-imagenes.js?v=20261109-medios-1";
@@ -129,6 +130,7 @@ op: 0.35,
 
   // fase2 (9:7) settings
   f2: {
+    iluminacion: {activa:true, color:"#ffffff", opacidad:.8},
     paletaManual: false,
     difuminacion: 40,
     recorteFondo: null,
@@ -203,6 +205,7 @@ style: { upper:false, bold:false, italic:false, underline:false }
 };
 
 function devResetAjustesDevocionalNuevo(){
+  DEV.f2.iluminacion = {activa:true, color:"#ffffff", opacidad:.8};
   dev2FondoOriginal = dev2FondoPendiente = dev2MuestraFoto = null;
   dev2ErrorFoto = false;
   DEV.f2.paletaManual = false;
@@ -2332,6 +2335,44 @@ function textShadowLegibleFinal(textHex, scale = 1, outlineHex = null){
   `;
 }
 
+function devSombrasTexto(fase, color, escala, contorno){
+  const sombras = [textShadowLegibleFinal(color, escala, contorno)];
+  if (fase === 2) sombras.push(sombraIluminacionTexto(DEV.f2.iluminacion, escala));
+  return sombras.filter(Boolean).join(',');
+}
+
+function dev2SincronizarIluminacion(){
+  const st = DEV.f2.iluminacion, boton = $("dev2LuzToggle"), color = $("dev2LuzColor"), opacidad = $("dev2LuzOpacidad");
+  if (!boton || !color || !opacidad) return;
+  boton.setAttribute("aria-pressed", String(st.activa));
+  boton.classList.toggle("activo", st.activa);
+  color.value = st.color;
+  opacidad.value = String(Math.round(st.opacidad * 100));
+  devSetHostColorVisual("dev2LuzColorHost", st.color);
+  for (const id of ["dev2LuzColorHost", "dev2LuzMenos", "dev2LuzMas", "dev2LuzOpacidad"]) $(id).disabled = !st.activa;
+  if (boton.dataset.ready) return;
+  boton.dataset.ready = "1";
+  const actualizar = () => {
+    dev2SincronizarIluminacion();
+    devAplicarEditorTexto(2, $("dev2Preview"), true);
+    devInvalidarPNGFinal();
+  };
+  boton.addEventListener("click", () => {DEV.f2.iluminacion.activa = !DEV.f2.iluminacion.activa; actualizar();});
+  color.addEventListener("input", () => {DEV.f2.iluminacion.color = devHexSeguro(color.value) || "#ffffff"; actualizar();});
+  const cambiarOpacidad = valor => {
+    if (!Number.isFinite(valor)) return;
+    DEV.f2.iluminacion.opacidad = Math.max(0, Math.min(100, valor)) / 100;
+    actualizar();
+  };
+  opacidad.addEventListener("input", () => cambiarOpacidad(opacidad.valueAsNumber));
+  opacidad.addEventListener("change", () => {if (!Number.isFinite(opacidad.valueAsNumber)) dev2SincronizarIluminacion();});
+  $("dev2LuzMenos").addEventListener("click", () => cambiarOpacidad(Math.round(DEV.f2.iluminacion.opacidad * 100) - 5));
+  $("dev2LuzMas").addEventListener("click", () => cambiarOpacidad(Math.round(DEV.f2.iluminacion.opacidad * 100) + 5));
+  const host = $("dev2LuzColorHost");
+  montarOpcionesColorEditor(host, () => ({titulo:"Color de la iluminación", fondo:devFondoParaCuentagotas(),
+    tomarColor: () => window.devAbrirCuentagotasF2(1, "fondoF2", {host})}));
+}
+
 function applyTextStylesToOne(el, st){
   el.style.textTransform  = st.style.upper ? "uppercase" : "none";
   el.style.fontWeight     = st.style.bold ? "900" : "500";
@@ -3929,6 +3970,7 @@ function dev2AsegurarControlesTextura(){
 
 function dev2ActualizarPanelUI(){
   const st = DEV.f2;
+  dev2SincronizarIluminacion();
   const tab = ["fondo", "textura", "adorno"].includes(st.tabActiva)
     ? st.tabActiva
     : "fondo";
@@ -4108,7 +4150,7 @@ const outline2 = devGetOutlineColor(2, st.color);
 
 const outlineScale2 = Math.max(0.55, sc2 * 1.25);
 
-t.style.textShadow = textShadowLegibleFinal(st.color, outlineScale2, outline2);
+t.style.textShadow = devSombrasTexto(2, st.color, outlineScale2, outline2);
 t.style.webkitTextStroke = `${Math.max(0.38, 0.72 * sc2).toFixed(2)}px ${outline2}`;
 t.style.paintOrder = "stroke fill";
 
@@ -4223,41 +4265,8 @@ async function devEsperarImagenesNodo(root, timeoutMs = 5000){
   }));
 }
 
-function devDibujarUnionSuaveFinal(ctx, W, y){
-  const escala=W/1080;
-  const foto = dev2FotoElegida();
-  if (foto && DEV.f2.gradienteForma === "suavizado" && !DEV.f2.difuminacion) return;
-  const c1 = devHexSeguro(DEV.f2.fondoColor) || "#ffffff";
-  const c2 = devHexSeguro(DEV.f2.gradienteColor2) || c1;
-
-  // banda suave que tapa el corte seco
-  const alto = 72*escala;
-
-  const g = ctx.createLinearGradient(0, y - alto, 0, y + 28*escala);
-  g.addColorStop(0.00, devRgba(c1, 0));
-  g.addColorStop(0.45, devRgba(c1, 0.45));
-  g.addColorStop(0.68, devRgba(c1, 0.88));
-  g.addColorStop(1.00, devRgba(c1, 0));
-
-  ctx.save();
-  // La unión queda del lado de la fase 1 cuando abajo hay una imagen.
-  if (foto) {
-    ctx.beginPath();
-    ctx.rect(0, y - alto, W, alto);
-    ctx.clip();
-  }
-  ctx.fillStyle = g;
-  ctx.fillRect(0, y - alto, W, alto + 34*escala);
-
-  // detalle finito para que parezca separación intencional, no corte
-  const linea = ctx.createLinearGradient(0, y - 4*escala, 0, y + 18*escala);
-  linea.addColorStop(0.00, "rgba(0,0,0,0)");
-  linea.addColorStop(0.45, "rgba(0,0,0,0.08)");
-  linea.addColorStop(1.00, devRgba(c2, 0.10));
-
-  ctx.fillStyle = linea;
-  ctx.fillRect(0, y - 6*escala, W, 26*escala);
-  ctx.restore();
+function devDibujarUnionSuaveFinal(ctx, W, y, fondoFase2){
+  suavizarUnionFondos(ctx, fondoFase2, {ancho:W, corte:y});
 }
 
 
@@ -4974,21 +4983,22 @@ async function devRenderFinalCanvasDirectoAPK(cFinal, ctx, W = 1080, H = 1920, o
     dibujarTexturas(f2ctx,imagenes,W,H2,opcionesTextura);
   }else if (texturaCanvas) f2ctx.drawImage(texturaCanvas,0,0,W,H2);
 
-  // Posición libre del adorno, congelada tal como se veía en Fase 2.
+  ctx.drawImage(f2Canvas, 0, H1);
+  informar("Terminando composición");
+  devDibujarUnionSuaveFinal(ctx, W, H1, f2Canvas);
+  try { f2Canvas.width = 0; f2Canvas.height = 0; } catch {}
+
+  // El adorno se pinta después de la mezcla para respetar su opacidad y
+  // posición, incluso si fue movido hasta el borde superior de la fase 2.
   if(adornoImg && snapshotF2){
     const img=snapshotF2.stage.querySelector('img[data-va-adorno-image]');
     if(img){
       const r=img.getBoundingClientRect(),sr=snapshotF2.stage.getBoundingClientRect(),scale=W/snapshotF2.width;
-      f2ctx.save();f2ctx.beginPath();f2ctx.rect(0,0,W,H2);f2ctx.clip();
-      f2ctx.globalAlpha=Math.max(0,Math.min(1,Number(DEV.f2.adornoOpacidad??1)));
-      f2ctx.drawImage(adornoImg,(r.left-sr.left)*scale,(r.top-sr.top)*scale,r.width*scale,r.height*scale);f2ctx.restore();
+      ctx.save();ctx.translate(0,H1);ctx.beginPath();ctx.rect(0,0,W,H2);ctx.clip();
+      ctx.globalAlpha=Math.max(0,Math.min(1,Number(DEV.f2.adornoOpacidad??1)));
+      ctx.drawImage(adornoImg,(r.left-sr.left)*scale,(r.top-sr.top)*scale,r.width*scale,r.height*scale);ctx.restore();
     }
   }
-  ctx.drawImage(f2Canvas, 0, H1);
-  try { f2Canvas.width = 0; f2Canvas.height = 0; } catch {}
-
-  informar("Terminando composición");
-  devDibujarUnionSuaveFinal(ctx, W, H1);
   // La unión se pinta bajo las letras para conservar su color y legibilidad.
   devDibujarPreviewTexto(ctx, 1, W);
   ctx.save(); ctx.translate(0, H1);
@@ -5286,7 +5296,7 @@ $("devBtnCuentagotasF2")?.closest(".dev2-eyedropper-row")?.remove();
 
 if (typeof window.initPickrEnHosts === "function") {
   window.initPickrEnHosts(
-    "#dev2FondoHost, #dev2GradColor2Host, #dev2GradColor3Host, #dev2GradColor4Host, #dev2ColorHost, #dev2OutlineColorHost"
+    "#dev2FondoHost, #dev2GradColor2Host, #dev2GradColor3Host, #dev2GradColor4Host, #dev2ColorHost, #dev2OutlineColorHost, #dev2LuzColorHost"
   );
 }
 
@@ -8320,7 +8330,7 @@ function devAplicarEditorTexto(fase, stage, interactivo = false) {
   if (!target) return;
   const scale = stage.offsetWidth / 1080;
   const bodyOutline = devHexSeguro(st.outlineColor) || outlineColor(st.color);
-  target.style.textShadow = textShadowLegibleFinal(st.color, scale * 1.25, bodyOutline);
+  target.style.textShadow = devSombrasTexto(fase, st.color, scale * 1.25, bodyOutline);
   target.style.webkitTextStroke = `${((fase === 1 ? .78 : .72) * scale).toFixed(2)}px ${bodyOutline}`;
   target.style.paintOrder = "stroke fill";
   if (fase === 1) {
@@ -8329,7 +8339,7 @@ function devAplicarEditorTexto(fase, stage, interactivo = false) {
   }
   const opts = {stage, target, state:fase===2 && st._editorAplicado ? st._editorAplicado : st.editor, fontPx:st.size * scale, baseFontSize:st.size, defaultUnderline:st.style.underline,
     baseOutline: bodyOutline,
-    outlineShadow: elegido => textShadowLegibleFinal(st.color, scale * 1.25, elegido),
+    outlineShadow: elegido => devSombrasTexto(fase, st.color, scale * 1.25, elegido),
     formatControls: `.dev-stepper,.pickr-host,#dev${fase}Upper,#dev${fase}Bold,#dev${fase}Italic,#dev${fase}Under,#dev${fase}BtnFuentes,#dev${fase}ListaFuentes`,
     controlsRoot: $(`modalDevFase${fase}`),
     onSelectionChange: selection => {
@@ -8378,10 +8388,10 @@ function devDibujarEditorCanvas(ctx, fase, stageExistente = null) {
     const target = stage.querySelector(`[data-va-editor-block="dev${fase}"]`);
     const outline = devHexSeguro(st.outlineColor) || outlineColor(st.color);
     // La misma escala y color en preview, captura web y Canvas de Android.
-    target.style.textShadow = textShadowLegibleFinal(st.color, 1.25, outline);
+    target.style.textShadow = devSombrasTexto(fase, st.color, 1.25, outline);
     dibujarCajaTexto(ctx, {stage,target,state:st.editor,fontPx:st.size,color:st.color,baseOutline:outline,
       defaultUnderline:st.style.underline,outline,
-      outlineShadow: elegido => textShadowLegibleFinal(st.color, 1.25, elegido),
+      outlineShadow: elegido => devSombrasTexto(fase, st.color, 1.25, elegido),
       stroke:fase === 1 ? .78 : .72,
       highlight:fase === 1 ? devRgba(st.opColor || '#000000',st.op ?? .35) : '',spread:11});
   } finally { if (!stageExistente) stage.remove(); }

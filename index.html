@@ -167,7 +167,7 @@
 </script>
 
 <link rel="stylesheet" href="styles.css?v=20261119-visibilidad-1">
-<link rel="stylesheet" href="devocionales.css?v=20261216-2">
+<link rel="stylesheet" href="devocionales.css?v=20261216-3">
 <link rel="stylesheet" href="subidos.css?v=20261124-numeros-versiculos-1">
 <link rel="stylesheet" href="materiales/ediciones.css?v=2">
 <link rel="stylesheet" href="compartidos.css?v=20261109-medios-1">
@@ -1378,6 +1378,21 @@
       </div>
     </div>
 
+    <div class="dev2-iluminacion" role="group" aria-label="Iluminación de las letras">
+      <button id="dev2LuzToggle" type="button" aria-pressed="true" title="Activar o desactivar iluminación">
+        <i class="fa-solid fa-sun" aria-hidden="true"></i> Iluminación
+      </button>
+      <input id="dev2LuzColor" type="hidden" value="#ffffff">
+      <button id="dev2LuzColorHost" type="button" class="pickr-host" data-target="#dev2LuzColor"
+              aria-label="Color de la iluminación" title="Color de la iluminación"></button>
+      <div class="dev2-luz-opacidad">
+        <button id="dev2LuzMenos" type="button" aria-label="Reducir iluminación">−</button>
+        <label><input id="dev2LuzOpacidad" type="number" value="80" min="0" max="100" step="5"
+                      aria-label="Opacidad de la iluminación">%</label>
+        <button id="dev2LuzMas" type="button" aria-label="Aumentar iluminación">+</button>
+      </div>
+    </div>
+
     <!-- ANTERIOR / SIGUIENTE -->
     <div class="dev-row dev-final" style="justify-content:space-between;">
       <button type="button" class="btn-ghost" onclick="devVolverFase1()">
@@ -1816,7 +1831,7 @@
 <script type="module" src="./biblia.js?v=20261216-1"></script>
 <script type="module" src="biblia.audio.js?v=20261207-1"></script>
 <script type="module" src="biblia.tts.js?v=20260714-tts-arpa-web-priority-3"></script>
-<script type="module" src="devocionales.js?v=20261216-2"></script>
+<script type="module" src="devocionales.js?v=20261216-3"></script>
 <script type="module" src="Subidos.js?v=20261124-numeros-versiculos-1"></script>
 <script type="module" src="ABC/abc.js?v=20260705-abc-sticky-9"></script>
 <script type="module" src="materiales/Recursos.js?v=20261109-medios-1"></script>

@@ -31,6 +31,7 @@ const APP_SHELL = [
   "/VidaAbundante/adornos-editor.js",
   "/VidaAbundante/fondos-armonizados.js",
   "/VidaAbundante/paginacion-notas.js",
+  "/VidaAbundante/efectos-devocional.js",
 
   "/VidaAbundante/img/app/icon-192.png",
   "/VidaAbundante/img/app/icon-512.png",
