@@ -54,18 +54,25 @@ function lienzo(ancho, alto, crear) {
   return {canvas, ctx};
 }
 
-function dibujarCover(ctx, imagen, w, h, variante = 0) {
+export function encuadrarFondo(imagen, proporcion) {
   const iw = imagen.naturalWidth || imagen.width, ih = imagen.naturalHeight || imagen.height;
   if (!iw || !ih) throw new Error('El fondo de la fase 1 todavía no está listo.');
-  const zoom = 1 + (variante % 4) * .035;
-  const escala = Math.max(w / iw, h / ih) * zoom, dw = iw * escala, dh = ih * escala;
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
-  ctx.drawImage(imagen, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  const w = Math.min(1, ih * proporcion / iw);
+  const h = Math.min(1, iw / (ih * proporcion));
+  return {x: (1 - w) / 2, y: (1 - h) / 2, w, h};
 }
 
-export function extraerPaletaFondo(imagen, crear = crearCanvas) {
+export function dibujarFotoFondo(ctx, imagen, w, h, recorte = null) {
+  const iw = imagen.naturalWidth || imagen.width, ih = imagen.naturalHeight || imagen.height;
+  const r = recorte || encuadrarFondo(imagen, w / h);
+  ctx.drawImage(imagen, r.x * iw, r.y * ih, r.w * iw, r.h * ih, 0, 0, w, h);
+}
+
+export function extraerPaletaFondo(imagen, recorte = null, crear = crearCanvas) {
   const {ctx} = lienzo(72, 72, crear);
-  dibujarCover(ctx, imagen, 72, 72);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, 72, 72);
+  dibujarFotoFondo(ctx, imagen, 72, 72, recorte);
   const datos = ctx.getImageData(0, 0, 72, 72).data, cubos = new Map();
   const union = [0, 0, 0]; let muestrasUnion = 0;
   for (let i = 0; i < datos.length; i += 4) {
@@ -131,57 +138,49 @@ function difuminar(datos, w, h, radio = 4) {
   return origen;
 }
 
-export function crearFondoArmonizado({imagen, paleta, colorTexto = '#000000', estilo = 'manchas', variante = 0, crear = crearCanvas}) {
-  const gama = paleta || extraerPaletaFondo(imagen, crear), ajuste = ajusteTexto(colorTexto);
-  const coloresOriginales = gama.colores.map(rgb);
-  const tonalizar = c => ajustarRGB(mezclar(c, ajuste.oscuro ? [0, 0, 0] : [255, 255, 255], ajuste.oscuro ? .5 : .76), ajuste);
-  const colores = coloresOriginales.map(tonalizar);
-  const {canvas: muestra, ctx: mc} = lienzo(48, 38, crear);
-  const v = Math.max(0, Math.floor(Number(variante) || 0)) % 12;
-  let datos;
-  if (estilo === 'suavizado') {
-    dibujarCover(mc, imagen, 48, 38, v);
-    datos = mc.getImageData(0, 0, 48, 38);
-    datos.data.set(difuminar(datos.data, 48, 38, 3 + v % 3));
-    for (let i = 0; i < datos.data.length; i += 4) {
-      const valor = mezclar([datos.data[i], datos.data[i + 1], datos.data[i + 2]], coloresOriginales[0], .16);
-      datos.data.set(tonalizar(valor), i);
-    }
-  } else {
-    datos = mc.createImageData(48, 38);
-    const puntos = [[.15,.18],[.88,.22],[.18,.87],[.84,.85]];
-    for (let y = 0; y < 38; y++) for (let x = 0; x < 48; x++) {
-      let suma = colores[0].map(c => c * .7), total = .7;
-      puntos.forEach(([px, py], j) => {
-        const desplazamiento = Math.sin((v + 1) * (j + 2)) * .12;
-        const distancia = ((x / 47 - px - desplazamiento) / .62) ** 2 + ((y / 37 - py + desplazamiento) / .56) ** 2;
+export function armonizarPaletaFondo(colores, colorTexto) {
+  const ajuste = ajusteTexto(colorTexto);
+  const base = ajuste.oscuro ? [0, 0, 0] : [255, 255, 255];
+  const peso = ajuste.oscuro ? .50 : .76;
+  return colores.map(color => hex(ajustarRGB(mezclar(rgb(color), base, peso), ajuste)));
+}
+
+export function crearManchasSuaves(colores, crear = crearCanvas) {
+  const w = 90, h = 70;
+  const {canvas, ctx} = lienzo(w, h, crear);
+  const datos = ctx.createImageData(w, h);
+  const [primero, segundo = primero, tercero = segundo, cuarto = tercero] = colores.map(rgb);
+  const manchas = [
+    [.15, .18, segundo], [.88, .22, tercero], [.18, .87, cuarto], [.84, .85, segundo]
+  ];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const rgbMancha = primero.map(canal => canal * .7);
+      let total = .7;
+      for (const [px, py, color] of manchas) {
+        const distancia = ((x / (w - 1) - px) / .62) ** 2 + ((y / (h - 1) - py) / .56) ** 2;
         const peso = Math.exp(-distancia * 2.6) * 1.3;
-        const color = colores[1 + ((j + v) % 3)];
-        suma = suma.map((c, k) => c + color[k] * peso); total += peso;
-      });
-      const p = (y * 48 + x) * 4;
-      datos.data.set(suma.map(c => c / total), p); datos.data[p + 3] = 255;
+        for (let c = 0; c < 3; c++) rgbMancha[c] += color[c] * peso;
+        total += peso;
+      }
+      const p = (y * w + x) * 4;
+      datos.data.set(rgbMancha.map(canal => canal / total), p);
+      datos.data[p + 3] = 255;
     }
   }
-  // La franja inicial recoge el color del borde inferior de la fase 1.
-  const unionOriginal = rgb(gama.union), union = tonalizar(unionOriginal);
-  for (let y = 0; y < 38; y++) for (let x = 0; x < 48; x++) {
-    const p = (y * 48 + x) * 4, peso = .44 * Math.exp(-y / 5);
-    const c = mezclar([datos.data[p], datos.data[p + 1], datos.data[p + 2]], union, peso);
-    datos.data.set(ajustarRGB(c, ajuste), p); datos.data[p + 3] = 255;
-  }
-  mc.putImageData(datos, 0, 0);
-  const {canvas, ctx} = lienzo(540, 420, crear);
-  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(muestra, 0, 0, 540, 420);
-  // Verificar la superficie final tras interpolar, no solo cuatro muestras.
-  const final = ctx.getImageData(0, 0, 540, 420);
-  for (let i = 0; i < final.data.length; i += 4) {
-    const c = ajustarRGB([final.data[i], final.data[i + 1], final.data[i + 2]], ajuste);
-    final.data.set(c, i); final.data[i + 3] = 255;
-  }
-  ctx.putImageData(final, 0, 0);
-  const borde = [0, 0, 0];
-  for (let x = 0; x < 540; x++) for (let c = 0; c < 3; c++) borde[c] += final.data[x * 4 + c] / 540;
-  return {canvas, colores: colores.map(hex), union: hex(borde), oscuro: ajuste.oscuro, estilo, variante: v};
+  ctx.putImageData(datos, 0, 0);
+  return canvas;
+}
+
+export function crearFotoDifuminada(imagen, recorte, nivel, crear = crearCanvas) {
+  const w = 180, h = 140;
+  const {canvas, ctx} = lienzo(w, h, crear);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, h);
+  dibujarFotoFondo(ctx, imagen, w, h, recorte);
+  const datos = ctx.getImageData(0, 0, w, h);
+  const radio = Math.max(1, Math.round(nivel * .15));
+  datos.data.set(difuminar(datos.data, w, h, radio));
+  ctx.putImageData(datos, 0, 0);
+  return canvas;
 }

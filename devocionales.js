@@ -1,5 +1,6 @@
 import { efectosPaleta, cuartoColorPaleta, colorPaleta, fondoPaletaCSS, dibujarFondoPaleta } from "./fondos-paleta.js?v=20261207-1";
-import { extraerPaletaFondo, crearFondoArmonizado } from "./fondos-armonizados.js?v=20261216-1";
+import { extraerPaletaFondo, armonizarPaletaFondo, encuadrarFondo, dibujarFotoFondo,
+  crearFotoDifuminada, crearManchasSuaves } from "./fondos-armonizados.js?v=20261216-2";
 import { subirArchivoR2, normalizarUrlImagen, urlMiniaturaImagen, vistaArchivadaImagen } from "./carga-imagenes.js?v=20261109-medios-1";
 import {segmentosDevocional, VOZ_VERSICULO_DEVOCIONAL, VOZ_COMENTARIO_NARRACION} from "./narracion-texto.js?v=20261207-1";
 import { actualizarAdorno, activarAdorno, esperarAdorno } from "./adornos-editor.js?v=20261102-notas-compartir-7";
@@ -46,7 +47,10 @@ function devLiberarInstantaneasPreview(){
 }
 
 async function devCapturarPreviewFase(fase){
-  if (fase === 2 && devSugerenciaPendiente) await devSugerenciaPendiente;
+  if (fase === 2) {
+    await dev2FondoPendiente?.promesa;
+    dev2AplicarFondoBase($("dev2Preview"), DEV.f2);
+  }
   const source = $(`dev${fase}Preview`);
   await Promise.all([
     esperarFuentesPreview(source), devEsperarImagenesNodo(source, 1800),
@@ -125,23 +129,19 @@ op: 0.35,
 
   // fase2 (9:7) settings
   f2: {
-    sugerencia: {activa:false, estilo:"manchas", variante:0},
-    fondoPersonalizado: false,
-    fondoManual: null,
-    // ✅ Fondo diseñado fase 2: mantiene fondo plano y suma degradado
-    baseTipo: "plano",          // "plano" | "gradiente"
+    paletaManual: false,
+    difuminacion: 40,
+    recorteFondo: null,
   fondoColor: "#ffffff",
 gradienteColor2: "#d1eeff",
 gradienteColor3: "#a6d0ff",
 gradienteColor4: cuartoColorPaleta,
 
-// ✅ Fase 2: color 1 siempre visible.
-// Color 2 y 3 se agregan con +
-usarColor2: false,
-usarColor3: false,
-usarColor4: false,
+usarColor2: true,
+usarColor3: true,
+usarColor4: true,
 
-gradienteForma: "vertical",
+gradienteForma: "suavizado",
     tabActiva: "fondo",         // "fondo" | "textura" | "adorno"
     // Varias texturas pueden quedar activas al mismo tiempo.
     texturasUrls: [],
@@ -203,11 +203,11 @@ style: { upper:false, bold:false, italic:false, underline:false }
 };
 
 function devResetAjustesDevocionalNuevo(){
-  devSolicitudSugerencia++;
-  devFuenteSugerencia = devFondoSugerencia = devSugerenciaPendiente = null;
-  DEV.f2.sugerencia = {activa:false, estilo:"manchas", variante:0};
-  DEV.f2.fondoPersonalizado = false;
-  DEV.f2.fondoManual = null;
+  dev2FondoOriginal = dev2FondoPendiente = dev2MuestraFoto = null;
+  dev2ErrorFoto = false;
+  DEV.f2.paletaManual = false;
+  DEV.f2.difuminacion = 40;
+  DEV.f2.recorteFondo = null;
   devLiberarInstantaneasPreview();
   cancelarFondoEnCarga($("dev1Preview"));
   DEV.f1.editor = {}; DEV.f2.editor = {};
@@ -229,15 +229,14 @@ DEV.f1.opColor = "#000000";
   DEV.f1.style = { upper:false, bold:true, italic:false, underline:false };
 
   // ✅ limpiar fase 2 también
-  DEV.f2.baseTipo = "plano";
   DEV.f2.fondoColor = "#ffffff";
 DEV.f2.gradienteColor2 = "#d1eeff";
 DEV.f2.gradienteColor3 = "#a6d0ff";
-DEV.f2.usarColor2 = false;
-DEV.f2.usarColor3 = false;
-DEV.f2.usarColor4 = false;
+DEV.f2.usarColor2 = true;
+DEV.f2.usarColor3 = true;
+DEV.f2.usarColor4 = true;
 DEV.f2.gradienteColor4 = cuartoColorPaleta;
-DEV.f2.gradienteForma = "vertical";
+DEV.f2.gradienteForma = "suavizado";
   DEV.f2.tabActiva = "fondo";
   DEV.f2.texturasUrls = [];
   DEV.f2.texturaUrl = null;
@@ -286,10 +285,7 @@ setVal("dev2AdornoTamano", "70");
 setVal("dev2AdornoOpacidad", "1");
 setVal("dev2Tamano", "26");
 
-  const formaGradiente = $("dev2GradForma");
-  if (formaGradiente) formaGradiente.value = "vertical";
-
-  // ✅ Panel nuevo vuelve siempre a Fondo/Plano
+  // El devocional nuevo vuelve al fondo difuminado.
   if (typeof dev2ActualizarPanelUI === "function") {
     dev2ActualizarPanelUI();
   }
@@ -1343,6 +1339,7 @@ function cerrarModal(id){
   // ✅ cerrar SOLO con clase
   m.classList.remove("abierto");
   m.setAttribute("aria-hidden","true");
+  if (id === "modalDevFase2" && $("dev2SelectorFondo")) $("dev2SelectorFondo").open = false;
 
   // ✅ liberar body si ya no hay ningún modal abierto
   const alguno = document.querySelector(".modal-overlay.abierto");
@@ -1350,6 +1347,8 @@ function cerrarModal(id){
 }
 
 window.devCerrarTodo = () => {
+  $("dev2RecorteDialogo")?.close();
+  dev2FondoPendiente = null;
   cancelarFondoEnCarga($("dev1Preview"));
   const preview = $("dev2Preview");
   actualizarAdorno(preview);
@@ -2524,7 +2523,7 @@ function devCargarImagenCuentagotasF2(src){
 }
 
 function devFondoParaCuentagotas(){
-  return DEV.f1.fondoBlob || DEV.f1.fondoUrl || "";
+  return DEV.f1.fondoBlob || DEV.f1.fondoUrl || DEV.f1.fondoSrc || "";
 }
 
 window.devAbrirCuentagotasF2 = async function(indiceFondo = 1, destino = "fondoF2", {host} = {}){
@@ -3347,6 +3346,8 @@ function dev2GradienteCSS(el,st) {
   const colores=dev2ColoresFondo(st);
   const [c1,c2,c3=c2,c4]=colores;
   switch(st.gradienteForma) {
+    case "manchas-suaves":
+      return dev2CapaManchasSuaves(colores).url;
     case "rombo":
       return devSvgRomboDifuminadoDataUrl(c1,c2,c3,colores.length>=3,c4);
     case "manchas":
@@ -3364,130 +3365,146 @@ function dev2GradienteCSS(el,st) {
   }
 }
 
-// La misma imagen derivada se usa en preview y exportación. Nunca se muestra
-// una miniatura provisional ni se vuelve a descargar el fondo para recolorearlo.
-let devFuenteSugerencia = null, devFondoSugerencia = null;
-let devSolicitudSugerencia = 0, devSugerenciaPendiente = null;
-const DEV_CAMPOS_FONDO = ["baseTipo", "fondoColor", "gradienteColor2", "gradienteColor3", "gradienteColor4",
-  "usarColor2", "usarColor3", "usarColor4", "gradienteForma"];
-const dev2OrigenSugerencia = () => DEV.f1.fondoBlob || DEV.f1.fondoUrl || DEV.f1.fondoSrc || "";
-
-function dev2SincronizarSugerenciaUI(mensaje){
-  const st = DEV.f2, selector = $("dev2EstiloSugerido"), boton = $("dev2OtraPropuesta"), estado = $("dev2SugerenciaEstado");
-  if (selector) selector.value = st.sugerencia.activa ? st.sugerencia.estilo : "manual";
-  if (boton) {boton.disabled = !dev2OrigenSugerencia(); boton.textContent = st.sugerencia.activa ? "Otra propuesta" : "Proponer fondo";}
-  if (estado) {
-    if (mensaje !== undefined) estado.textContent = mensaje;
-    else if (st.sugerencia.activa) estado.textContent = devFondoSugerencia?.oscuro
-      ? "Tonos oscuros para acompañar la letra clara." : "Tonos claros para acompañar la letra oscura.";
-    else estado.textContent = "Ajuste manual. Podés volver a pedir una propuesta.";
+let dev2ManchasSuaves = null;
+function dev2CapaManchasSuaves(colores){
+  const clave = colores.join(",");
+  if (dev2ManchasSuaves?.clave !== clave) {
+    const canvas = crearManchasSuaves(colores);
+    dev2ManchasSuaves = {clave, canvas, url: `url("${canvas.toDataURL()}")`};
   }
+  return dev2ManchasSuaves;
 }
 
-function dev2MarcarFondoManual(restaurar = false){
-  devSolicitudSugerencia++;
-  devSugerenciaPendiente = null;
-  const st = DEV.f2;
-  if (restaurar && st.fondoManual) Object.assign(st, st.fondoManual);
-  st.sugerencia.activa = false;
-  st.fondoPersonalizado = true;
-  devFondoSugerencia = null;
-  if (restaurar) for (const [i, campo] of ["fondoColor", "gradienteColor2", "gradienteColor3", "gradienteColor4"].entries()) {
-    const input = dev2InputColorFondo(i + 1); if (input) input.value = st[campo];
-  }
-  devInvalidarPNGFinal();
-  dev2SincronizarSugerenciaUI();
+const DEV2_OPACIDAD_FOTO_CON_EFECTO = .56;
+let dev2FondoOriginal = null, dev2FondoPendiente = null, dev2MuestraFoto = null;
+let dev2ErrorFoto = false;
+
+function dev2RecorteActual(){
+  const recorte = DEV.f2.recorteFondo;
+  return recorte && recorte.origen === devFondoParaCuentagotas() ? recorte.rectangulo : null;
 }
 
-function dev2ObtenerFondoSugerido(){
-  const st = DEV.f2, origen = dev2OrigenSugerencia();
-  if (!st.sugerencia.activa || !devFuenteSugerencia || devFuenteSugerencia.origen !== origen) return null;
-  const clave = JSON.stringify([origen, st.sugerencia.estilo, st.sugerencia.variante, st.color]);
-  if (devFondoSugerencia?.clave === clave) return devFondoSugerencia;
-  const resultado = crearFondoArmonizado({...devFuenteSugerencia, colorTexto:st.color,
-    estilo:st.sugerencia.estilo, variante:st.sugerencia.variante});
-  devFondoSugerencia = {...resultado, clave, dataUrl:resultado.canvas.toDataURL("image/png")};
-  [st.fondoColor, st.gradienteColor2, st.gradienteColor3, st.gradienteColor4] = resultado.colores;
-  st.usarColor2 = st.usarColor3 = st.usarColor4 = true;
-  st.gradienteForma = "manchas";
-  for (const [i, color] of resultado.colores.entries()) {
-    const input = dev2InputColorFondo(i + 1); if (input) input.value = color;
-  }
-  dev2ActualizarPanelUI();
-  return devFondoSugerencia;
+function dev2FotoElegida(){
+  if (!dev2FondoOriginal || dev2FondoOriginal.origen !== devFondoParaCuentagotas()) return null;
+  const recorte = dev2RecorteActual();
+  if (DEV.f2.gradienteForma !== "suavizado" && !recorte) return null;
+  return {imagen: dev2FondoOriginal.imagen, recorte};
 }
 
-function dev2SugerirFondo({estilo = DEV.f2.sugerencia.estilo, otra = false} = {}){
-  const st = DEV.f2, origen = dev2OrigenSugerencia();
-  if (!origen) {dev2SincronizarSugerenciaUI("Elegí un fondo en la fase 1 para recibir una propuesta."); return Promise.resolve();}
-  if (!st.sugerencia.activa) st.fondoManual = Object.fromEntries(DEV_CAMPOS_FONDO.map(c => [c, st[c]]));
-  st.sugerencia = {activa:true, estilo:estilo === "suavizado" ? "suavizado" : "manchas",
-    variante:otra ? (st.sugerencia.variante + 1) % 12 : st.sugerencia.variante};
-  const solicitud = ++devSolicitudSugerencia;
-  dev2SincronizarSugerenciaUI("Preparando un fondo que combine…");
-  const pendiente = (async () => {
+function dev2ActualizarPaletaFoto(){
+  const st = DEV.f2, fuente = dev2FondoOriginal;
+  if (st.paletaManual || !fuente || fuente.origen !== devFondoParaCuentagotas()) return;
+  const recorte = dev2RecorteActual();
+  if (!fuente.paleta || fuente.recortePaleta !== recorte) {
+    fuente.paleta = extraerPaletaFondo(fuente.imagen, recorte).colores;
+    fuente.recortePaleta = recorte;
+    fuente.colorTexto = null;
+  }
+  if (fuente.colorTexto === st.color) return;
+  fuente.colorTexto = st.color;
+  const colores = armonizarPaletaFondo(fuente.paleta, st.color);
+  [st.fondoColor, st.gradienteColor2, st.gradienteColor3, st.gradienteColor4] = colores;
+  colores.forEach((color, i) => {
+    const input = dev2InputColorFondo(i + 1), host = dev2HostColorFondo(i + 1);
+    if (input) input.value = color;
+    if (host) dev2SyncPickrHost(host.id, color);
+  });
+}
+
+function dev2PrepararFotoFondo(){
+  const origen = devFondoParaCuentagotas();
+  if (!origen || dev2FondoOriginal?.origen === origen) return;
+  if (dev2FondoPendiente?.origen === origen) return dev2FondoPendiente.promesa;
+
+  const pendiente = {origen};
+  dev2FondoPendiente = pendiente;
+  dev2ErrorFoto = false;
+  dev2SincronizarSelectorFondo();
+  pendiente.promesa = (async () => {
     try {
-      let fuente = devFuenteSugerencia;
-      if (fuente?.origen !== origen) {
-        const imagen = await devCanvasCargarImagen(origen, "fondo_fase_1.png", 10000);
-        if (solicitud !== devSolicitudSugerencia) return;
-        fuente = {origen, imagen, paleta:extraerPaletaFondo(imagen)};
-      }
-      if (solicitud !== devSolicitudSugerencia || origen !== dev2OrigenSugerencia()) return;
-      devFuenteSugerencia = fuente;
-      dev2ObtenerFondoSugerido();
-      devInvalidarPNGFinal();
-      dev2ActualizarPanelUI();
-      devRenderFase(2);
+      const imagen = await devCanvasCargarImagen(origen, "fondo_fase_1.png", 10000);
+      if (dev2FondoPendiente !== pendiente || origen !== devFondoParaCuentagotas()) return;
+      if (DEV.f2.recorteFondo?.origen !== origen) DEV.f2.recorteFondo = null;
+      dev2FondoOriginal = {origen, imagen};
+      dev2MuestraFoto = null;
+      dev2ActualizarPaletaFoto();
     } catch (e) {
-      if (solicitud !== devSolicitudSugerencia) return;
-      dev2MarcarFondoManual(true);
-      dev2ActualizarPanelUI(); devRenderFase(2);
-      dev2SincronizarSugerenciaUI("No pude preparar la sugerencia. Podés reintentar o ajustar el fondo a mano.");
-      console.warn("Fondo sugerido:", e);
+      if (dev2FondoPendiente !== pendiente) return;
+      dev2FondoOriginal = null;
+      dev2ErrorFoto = true;
+      console.warn("Fondo de fase 2:", e);
+    } finally {
+      if (dev2FondoPendiente === pendiente) {
+        dev2FondoPendiente = null;
+        if ($("modalDevFase2")?.classList.contains("abierto")) {
+          dev2SincronizarSelectorFondo();
+          devInvalidarPNGFinal();
+          dev2AplicarFondoBase($("dev2Preview"), DEV.f2);
+        }
+      }
     }
   })();
-  devSugerenciaPendiente = pendiente;
-  void pendiente.finally(() => {if (devSugerenciaPendiente === pendiente) devSugerenciaPendiente = null;});
-  return pendiente;
+  return pendiente.promesa;
 }
 
-window.dev2CambiarSugerencia = function(estilo){
-  if (estilo === "manual") {dev2MarcarFondoManual(true); dev2ActualizarPanelUI(); devRenderFase(2); return;}
-  return dev2SugerirFondo({estilo});
-};
-window.dev2OtraPropuesta = () => dev2SugerirFondo({otra:DEV.f2.sugerencia.activa});
+function dev2MarcarFondoManual(){
+  DEV.f2.paletaManual = true;
+  devInvalidarPNGFinal();
+}
 
-function dev2AplicarFondoBase(el, st = DEV.f2){
-  if (!el) return;
-
-  const sugerido = st === DEV.f2 ? dev2ObtenerFondoSugerido() : null;
-  if (sugerido) {
-    el.style.backgroundColor = sugerido.union;
-    el.style.backgroundImage = `url("${sugerido.dataUrl}")`;
-    el.style.backgroundSize = "100% 100%";
-    el.style.backgroundPosition = "center";
-    el.style.backgroundRepeat = "no-repeat";
-    return;
-  }
-
-  const tieneMezcla = !!st.usarColor2;
-
-  el.style.backgroundColor = st.fondoColor || "#ffffff";
-
-  el.style.backgroundImage = tieneMezcla
-    ? dev2GradienteCSS(el,st)
-    : "none";
-
-  if (tieneMezcla && st.gradienteForma === "manchas") {
-    // ✅ manchas más grandes, suaves y parejas
-    el.style.backgroundSize = "125% 125%, 125% 125%, 130% 130%, 130% 130%, 135% 135%, cover";
-    el.style.backgroundPosition = "center";
+function dev2DibujarFoto(ctx, foto, w, h){
+  const {imagen, recorte} = foto;
+  const st = DEV.f2, nivel = st.gradienteForma === "suavizado" ? st.difuminacion : 0;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  if (!nivel) {
+    dibujarFotoFondo(ctx, imagen, w, h, recorte);
   } else {
-    el.style.backgroundSize = tieneMezcla ? "100% 100%" : "cover";
-    el.style.backgroundPosition = "center";
+    if (dev2MuestraFoto?.imagen !== imagen || dev2MuestraFoto.recorte !== recorte ||
+        dev2MuestraFoto.nivel !== nivel) {
+      dev2MuestraFoto = {imagen, recorte, nivel, canvas: crearFotoDifuminada(imagen, recorte, nivel)};
+    }
+    if (nivel < 8) {
+      dibujarFotoFondo(ctx, imagen, w, h, recorte);
+      ctx.globalAlpha *= nivel / 8;
+    }
+    ctx.drawImage(dev2MuestraFoto.canvas, 0, 0, w, h);
+    ctx.globalAlpha = Math.min(.74, nivel * .014);
+    ctx.fillStyle = st.fondoColor;
+    ctx.fillRect(0, 0, w, h);
+  }
+  ctx.restore();
+}
+
+function dev2AplicarFondoBase(el, st){
+  if (!el) return;
+  dev2ActualizarPaletaFoto();
+  const foto = dev2FotoElegida(), soloFoto = foto && st.gradienteForma === "suavizado";
+  const tieneMezcla = st.usarColor2 && !soloFoto;
+  const canvas = $("dev2FotoFondo");
+
+  if (canvas) {
+    canvas.hidden = !foto;
+    if (foto) {
+      canvas.style.opacity = soloFoto ? "1" : String(DEV2_OPACIDAD_FOTO_CON_EFECTO);
+      const clave = [foto.imagen.src, foto.recorte, st.gradienteForma, st.difuminacion, st.fondoColor];
+      const sello = JSON.stringify(clave);
+      if (canvas.dataset.fondo !== sello) {
+        canvas.width = 540;
+        canvas.height = 420;
+        dev2DibujarFoto(canvas.getContext("2d"), foto, canvas.width, canvas.height);
+        canvas.dataset.fondo = sello;
+      }
+    }
   }
 
+  el.style.backgroundColor = soloFoto ? "#ffffff" : st.fondoColor;
+  el.style.backgroundImage = tieneMezcla ? dev2GradienteCSS(el, st) : "none";
+  el.style.backgroundSize = tieneMezcla && st.gradienteForma === "manchas"
+    ? "125% 125%, 125% 125%, 130% 130%, 130% 130%, 135% 135%, cover"
+    : "100% 100%";
+  el.style.backgroundPosition = "center";
   el.style.backgroundRepeat = "no-repeat";
 }
 
@@ -3573,29 +3590,190 @@ function dev2AsegurarBotonColor2(){
   host1.insertAdjacentElement("afterend", btn);
 }
 
+const DEV2_EFECTOS_FONDO = [
+  ["suavizado", "Mismo fondo difuminado"],
+  ["manchas-suaves", "Manchas suaves"],
+  ...efectosPaleta,
+  ["rombo", "Rombo suave"],
+  ["manchas", "Manchas"]
+];
+const DEV2_ICONOS_FONDO = {
+  suavizado:"fa-image", "manchas-suaves":"fa-cloud", manchas:"fa-braille", vertical:"fa-arrows-up-down",
+  horizontal:"fa-arrows-left-right", diagonal:"fa-arrow-down", reverse:"fa-arrow-down",
+  radial:"fa-circle-dot", corner:"fa-location-dot", conic:"fa-fan", mesh:"fa-grip",
+  bands:"fa-bars", checker:"fa-table-cells-large", rombo:"fa-diamond"
+};
+
+function dev2SincronizarSelectorFondo(){
+  const st = DEV.f2, efecto = st.gradienteForma;
+  const selector = $("dev2SelectorFondo");
+  if (!selector) return;
+  const summary = selector.querySelector("summary");
+  summary.dataset.efecto = efecto;
+  $("dev2EfectoIcono").className = "fa-solid " + DEV2_ICONOS_FONDO[efecto];
+  $("dev2EfectoNombre").textContent = DEV2_EFECTOS_FONDO.find(([id]) => id === efecto)?.[1] || "Vertical";
+  for (const opcion of $("dev2EfectosLista").children) {
+    opcion.setAttribute("aria-pressed", String(opcion.dataset.efecto === efecto));
+  }
+
+  $("dev2DifuminacionFila").hidden = efecto !== "suavizado";
+  const difuminacion = $("dev2Difuminacion");
+  difuminacion.value = st.difuminacion;
+  $("dev2DifuminacionValor").value = st.difuminacion + "%";
+  const origen = devFondoParaCuentagotas(), recorte = dev2RecorteActual();
+  const boton = $("dev2BtnRecorteFondo");
+  boton.disabled = !origen || dev2FondoOriginal?.origen !== origen;
+  difuminacion.disabled = boton.disabled;
+  boton.classList.toggle("activo", !!recorte);
+  boton.title = recorte ? "Editar recorte de fase 2" : "Recortar fondo de fase 2";
+  boton.setAttribute("aria-label", boton.title);
+
+  const estado = $("dev2EstadoFotoFondo");
+  estado.hidden = efecto !== "suavizado" || !dev2ErrorFoto;
+  estado.textContent = estado.hidden ? "" : "No se pudo cargar la foto. Elegí otro fondo en la fase 1.";
+}
+
 function dev2AsegurarOpcionesPaleta(){
-  const sel = $("dev2GradForma");
-  if (!sel) return;
-
-  const extras = [
-    ...efectosPaleta.map(([value,text])=>({value,text})),
-    { value: "rombo", text: "Rombo suave" },
-    { value: "manchas", text: "Manchas" }
-  ];
-
-  extras.forEach(item => {
-    const existe = Array.from(sel.options || []).some(o => o.value === item.value);
-    if (existe) {
-      const opt = Array.from(sel.options || []).find(o => o.value === item.value);
-      if (opt) opt.textContent = item.text;
+  const selector = $("dev2SelectorFondo"), lista = $("dev2EfectosLista");
+  if (!selector || lista.children.length) return;
+  const summary = selector.querySelector("summary");
+  for (const [id, nombre] of DEV2_EFECTOS_FONDO) {
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.dataset.efecto = id;
+    boton.innerHTML = `<i class="fa-solid ${DEV2_ICONOS_FONDO[id]}" aria-hidden="true"></i>`;
+    boton.append(nombre);
+    lista.append(boton);
+  }
+  lista.addEventListener("click", event => {
+    const opcion = event.target.closest("button[data-efecto]");
+    if (!opcion) return;
+    const st = DEV.f2;
+    st.gradienteForma = opcion.dataset.efecto;
+    if (st.gradienteForma !== "suavizado") st.usarColor2 = true;
+    selector.open = false;
+    summary.focus({preventScroll:true});
+    devInvalidarPNGFinal();
+    dev2ActualizarPanelUI();
+    dev2AplicarFondoBase($("dev2Preview"), st);
+    if (st.gradienteForma === "suavizado") void dev2PrepararFotoFondo();
+  });
+  selector.addEventListener("keydown", event => {
+    if (event.key === "Escape" && selector.open) {
+      event.preventDefault();
+      event.stopPropagation();
+      selector.open = false;
+      summary.focus();
       return;
     }
-
-    const opt = document.createElement("option");
-    opt.value = item.value;
-    opt.textContent = item.text;
-    sel.appendChild(opt);
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    const opciones = Array.from(lista.children);
+    const anterior = opciones.indexOf(document.activeElement);
+    const paso = event.key === "ArrowDown" ? 1 : -1;
+    const siguiente = anterior < 0 ? lista.querySelector('[aria-pressed="true"]')
+      : opciones[(anterior + paso + opciones.length) % opciones.length];
+    selector.open = true;
+    siguiente?.focus();
   });
+  document.addEventListener("pointerdown", event => {
+    if (selector.open && !selector.contains(event.target)) selector.open = false;
+  });
+
+  let redibujar = 0;
+  $("dev2Difuminacion").addEventListener("input", event => {
+    DEV.f2.difuminacion = Number(event.target.value);
+    $("dev2DifuminacionValor").value = DEV.f2.difuminacion + "%";
+    devInvalidarPNGFinal();
+    if (redibujar) return;
+    redibujar = requestAnimationFrame(() => {
+      redibujar = 0;
+      dev2AplicarFondoBase($("dev2Preview"), DEV.f2);
+    });
+  });
+  dev2EnlazarRecorteFondo();
+}
+
+function dev2EnlazarRecorteFondo(){
+  const dialogo = $("dev2RecorteDialogo"), foto = $("dev2RecorteFoto");
+  const imagen = $("dev2RecorteImagen"), marco = $("dev2RecorteMarco");
+  const tamano = $("dev2RecorteTamano");
+  let edicion = null, arrastre = null;
+  const limitar = (valor, lado) => Math.max(0, Math.min(1 - lado, valor));
+
+  function mover(x, y){
+    const r = edicion.rectangulo;
+    r.x = limitar(x, r.w);
+    r.y = limitar(y, r.h);
+    marco.style.left = r.x * 100 + "%";
+    marco.style.top = r.y * 100 + "%";
+    marco.style.width = r.w * 100 + "%";
+    marco.style.height = r.h * 100 + "%";
+  }
+
+  $("dev2BtnRecorteFondo").addEventListener("click", () => {
+    const fuente = dev2FondoOriginal;
+    if (!fuente || fuente.origen !== devFondoParaCuentagotas() || dialogo.open) return;
+    const limite = encuadrarFondo(fuente.imagen, 9 / 7);
+    const previo = dev2RecorteActual();
+    edicion = {origen: fuente.origen, limite, rectangulo: {...(previo || limite)}};
+    const r = edicion.rectangulo;
+    tamano.value = Math.round(r.w / limite.w * 100);
+    foto.src = fuente.imagen.src;
+    mover(r.x, r.y);
+    dialogo.showModal();
+  });
+  dialogo.addEventListener("close", () => {
+    edicion = arrastre = null;
+    foto.removeAttribute("src");
+  });
+
+  tamano.addEventListener("input", () => {
+    if (!edicion) return;
+    const r = edicion.rectangulo, factor = Number(tamano.value) / 100;
+    const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    r.w = edicion.limite.w * factor;
+    r.h = edicion.limite.h * factor;
+    mover(cx - r.w / 2, cy - r.h / 2);
+  });
+
+  function punto(event){
+    const caja = imagen.getBoundingClientRect();
+    return {x: (event.clientX - caja.left) / caja.width, y: (event.clientY - caja.top) / caja.height};
+  }
+  imagen.addEventListener("pointerdown", event => {
+    if (!edicion || arrastre || event.button !== 0) return;
+    const p = punto(event), r = edicion.rectangulo;
+    if (event.target !== marco) mover(p.x - r.w / 2, p.y - r.h / 2);
+    arrastre = {id:event.pointerId, dx:p.x - r.x, dy:p.y - r.y};
+    imagen.setPointerCapture(event.pointerId);
+  });
+  imagen.addEventListener("pointermove", event => {
+    if (!arrastre || arrastre.id !== event.pointerId) return;
+    const p = punto(event);
+    mover(p.x - arrastre.dx, p.y - arrastre.dy);
+  });
+  imagen.addEventListener("lostpointercapture", () => {arrastre = null;});
+  marco.addEventListener("keydown", event => {
+    const paso = event.shiftKey ? .05 : .01;
+    const teclas = {ArrowLeft:[-paso, 0], ArrowRight:[paso, 0], ArrowUp:[0, -paso], ArrowDown:[0, paso]};
+    const delta = teclas[event.key];
+    if (!edicion || !delta) return;
+    event.preventDefault();
+    const r = edicion.rectangulo;
+    mover(r.x + delta[0], r.y + delta[1]);
+  });
+
+  function aplicar(conRecorte){
+    if (!edicion || edicion.origen !== devFondoParaCuentagotas()) return;
+    DEV.f2.recorteFondo = conRecorte ? {origen: edicion.origen, rectangulo: {...edicion.rectangulo}} : null;
+    dialogo.close();
+    dev2SincronizarSelectorFondo();
+    devInvalidarPNGFinal();
+    dev2AplicarFondoBase($("dev2Preview"), DEV.f2);
+  }
+  $("dev2AplicarRecorte").addEventListener("click", () => aplicar(true));
+  $("dev2RecorteCompleto").addEventListener("click", () => aplicar(false));
 }
 
 function dev2OpcionesColorFondo(indice){
@@ -3751,7 +3929,6 @@ function dev2AsegurarControlesTextura(){
 
 function dev2ActualizarPanelUI(){
   const st = DEV.f2;
-  dev2SincronizarSugerenciaUI();
   const tab = ["fondo", "textura", "adorno"].includes(st.tabActiva)
     ? st.tabActiva
     : "fondo";
@@ -3771,33 +3948,6 @@ activarAdorno($("dev2Preview"),tab==="adorno");
     if (btn) btn.classList.toggle("activo", tab === nombre);
     if (pane) pane.classList.toggle("activo", tab === nombre);
   });
-
-  // ✅ Ya no hay dos modos visibles. Internamente:
-  // 1 color = fondo plano, 2 a 4 colores = mezcla/degradado.
-  st.baseTipo = st.usarColor2 ? "gradiente" : "plano";
-
-  const btnPlano = $("dev2BtnPlano");
-  if (btnPlano) {
-    btnPlano.style.display = "none";
-    btnPlano.setAttribute("aria-hidden", "true");
-  }
-
-  const btnGrad = $("dev2BtnGradiente");
-  if (btnGrad) {
-    btnGrad.style.display = "inline-flex";
-    btnGrad.classList.add("activo");
-    btnGrad.innerHTML = `<i class="fa-solid fa-palette"></i>`;
-    btnGrad.title = "Color principal del fondo";
-    btnGrad.setAttribute("aria-label", "Color principal del fondo");
-
-    // ✅ el botón paleta abre las opciones del color 1
-    btnGrad.onclick = () => window.dev2AbrirOpcionesColorFondo(1);
-  }
-
-  const extra = $("dev2GradExtra");
-  if (extra) {
-    extra.style.display = "inline-flex";
-  }
 
   const host2 = $("dev2GradColor2Host");
   if (host2) {
@@ -3833,12 +3983,7 @@ activarAdorno($("dev2Preview"),tab==="adorno");
   }
   if(btnQuitar)btnQuitar.style.display=st.usarColor2?"inline-flex":"none";
 
-  const forma = $("dev2GradForma");
-  if (forma) {
-    forma.style.display = st.usarColor2 ? "inline-flex" : "none";
-
-    forma.value = st.gradienteForma || "vertical";
-  }
+  dev2SincronizarSelectorFondo();
 
   dev2SyncPickrHost("dev2FondoHost", st.fondoColor || "#ffffff");
   dev2SyncPickrHost("dev2GradColor2Host", st.gradienteColor2 || "#d1eeff");
@@ -3849,14 +3994,6 @@ activarAdorno($("dev2Preview"),tab==="adorno");
 window.dev2MostrarTab = function(tab){
   DEV.f2.tabActiva = ["fondo", "textura", "adorno"].includes(tab) ? tab : "fondo";
   dev2ActualizarPanelUI();
-};
-
-window.dev2ElegirBase = function(tipo){
-  dev2MarcarFondoManual();
-  DEV.f2.baseTipo = tipo === "gradiente" ? "gradiente" : "plano";
-  DEV.f2.userChanged = true;
-  dev2ActualizarPanelUI();
-  devRenderFase(2);
 };
 
 window.dev2AgregarColorFondo = function(){
@@ -4088,9 +4225,10 @@ async function devEsperarImagenesNodo(root, timeoutMs = 5000){
 
 function devDibujarUnionSuaveFinal(ctx, W, y){
   const escala=W/1080;
-  const sugerido = dev2ObtenerFondoSugerido();
-  const c1 = sugerido?.union || devHexSeguro(DEV.f2?.fondoColor) || "#ffffff";
-  const c2 = sugerido?.union || devHexSeguro(DEV.f2?.gradienteColor2) || c1;
+  const foto = dev2FotoElegida();
+  if (foto && DEV.f2.gradienteForma === "suavizado" && !DEV.f2.difuminacion) return;
+  const c1 = devHexSeguro(DEV.f2.fondoColor) || "#ffffff";
+  const c2 = devHexSeguro(DEV.f2.gradienteColor2) || c1;
 
   // banda suave que tapa el corte seco
   const alto = 72*escala;
@@ -4102,6 +4240,12 @@ function devDibujarUnionSuaveFinal(ctx, W, y){
   g.addColorStop(1.00, devRgba(c1, 0));
 
   ctx.save();
+  // La unión queda del lado de la fase 1 cuando abajo hay una imagen.
+  if (foto) {
+    ctx.beginPath();
+    ctx.rect(0, y - alto, W, alto);
+    ctx.clip();
+  }
   ctx.fillStyle = g;
   ctx.fillRect(0, y - alto, W, alto + 34*escala);
 
@@ -4647,10 +4791,26 @@ function devCanvasUrlDesdeCssUrl(cssUrl){
   return m ? m[1] : s;
 }
 
-async function devCanvasDibujarFondoF2(ctx, w, h, romboImg = null){
+function devCanvasDibujarFondoF2(ctx, w, h, romboImg){
+  const foto = dev2FotoElegida();
+  if (foto && DEV.f2.gradienteForma === "suavizado") {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, w, h);
+    dev2DibujarFoto(ctx, foto, w, h);
+    return;
+  }
+
+  devCanvasDibujarColoresF2(ctx, w, h, romboImg);
+  if (foto) {
+    ctx.save();
+    ctx.globalAlpha = DEV2_OPACIDAD_FOTO_CON_EFECTO;
+    dev2DibujarFoto(ctx, foto, w, h);
+    ctx.restore();
+  }
+}
+
+function devCanvasDibujarColoresF2(ctx, w, h, romboImg){
   const st = DEV.f2;
-  const sugerido = dev2ObtenerFondoSugerido();
-  if (sugerido) {ctx.drawImage(sugerido.canvas, 0, 0, w, h); return;}
   const colores=dev2ColoresFondo(st);
   const [c1,c2,c3=c2,c4]=colores;
 
@@ -4665,6 +4825,12 @@ async function devCanvasDibujarFondoF2(ctx, w, h, romboImg = null){
 
   if (st.gradienteForma === "rombo" && romboImg) {
     ctx.drawImage(romboImg, 0, 0, w, h);
+    ctx.restore();
+    return;
+  }
+
+  if (st.gradienteForma === "manchas-suaves") {
+    ctx.drawImage(dev2CapaManchasSuaves(colores).canvas, 0, 0, w, h);
     ctx.restore();
     return;
   }
@@ -4796,7 +4962,7 @@ async function devRenderFinalCanvasDirectoAPK(cFinal, ctx, W = 1080, H = 1920, o
   f2Canvas.height = H2;
   const f2ctx = f2Canvas.getContext("2d");
 
-  await devCanvasDibujarFondoF2(f2ctx, W, H2, romboImg);
+  devCanvasDibujarFondoF2(f2ctx, W, H2, romboImg);
 
   const snapshotF2=DEV_EXPORT_PREVIEWS.get(2);
   const texturaCanvas=snapshotF2?.stage.querySelector('canvas[data-va-texturas]');
@@ -5126,7 +5292,7 @@ if (typeof window.initPickrEnHosts === "function") {
 
   dev2ActualizarPanelUI();
 
-  if (!DEV.f2.fondoPersonalizado || DEV.f2.sugerencia.activa) await dev2SugerirFondo();
+  void dev2PrepararFotoFondo();
 
   requestAnimationFrame(()=>{
 
@@ -5454,15 +5620,7 @@ if (gradColor3) {
   const gradColor4=$("dev2GradColor4");
   gradColor4?.addEventListener("input",()=>dev2SetColorFondo(4,gradColor4.value));
 
-  const gradForma = $("dev2GradForma");
-  if (gradForma) {
-    gradForma.addEventListener("change", ()=>{
-      dev2MarcarFondoManual();
-      DEV.f2.gradienteForma = gradForma.value || "vertical";
-      DEV.f2.userChanged = true;
-      devRenderFase(2);
-    });
-  }
+
 }
 
 /* =========================================================

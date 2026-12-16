@@ -1585,117 +1585,277 @@ body.oscuro .devIndexBarBottom{
   display:block;
 }
 
-#modalDevFase2 .dev2-sugerencia{
-  display:flex;
-  flex-wrap:wrap;
-  align-items:center;
-  gap:5px;
-  padding:2px 0 5px;
-  font-size:12px;
-}
-#modalDevFase2 .dev2-sugerencia label{
-  flex:1 0 100%;
-  font-weight:700;
-}
-#modalDevFase2 .dev2-sugerencia select{
-  flex:1 1 155px;
-  min-width:0;
-  max-width:100%;
-  height:34px;
-  border:1px solid #b7d5ed;
-  border-radius:10px;
-  background:#fff;
-  color:#142838;
-  padding:0 6px;
-  font:inherit;
-}
-#modalDevFase2 .dev2-sugerencia button{
-  flex:0 0 auto;
-  min-height:34px;
-  border:0;
-  border-radius:10px;
-  background:var(--ui-azul-claro, #d1eeff);
-  color:#142838;
-  padding:5px 9px;
-  font:inherit;
-  font-weight:700;
-  cursor:pointer;
-}
-#modalDevFase2 .dev2-sugerencia button:disabled{
-  opacity:.5;
-  cursor:default;
-}
-#modalDevFase2 .dev2-sugerencia small{
-  flex:1 0 100%;
-  min-height:1.2em;
-  color:#3c5569;
-  font-size:10px;
-  line-height:1.3;
+#modalDevFase2 .dev2-diseno-panel,
+#modalDevFase2 #dev2PaneFondo{
+  overflow:visible;
 }
 
-#modalDevFase2 .dev2-fondo-opciones{
-  min-height:50px;
+#modalDevFase2 .dev2-fondo-opciones,
+#modalDevFase2 .dev2-grad-extra{
   display:flex;
   align-items:center;
   justify-content:center;
-  gap:7px;
-  flex-wrap:wrap;
-  padding:2px 0;
+  flex-wrap:nowrap;
+  gap:6px;
+  min-width:0;
 }
 
-/* Ocultamos el viejo pincel/plano */
-#modalDevFase2 #dev2BtnPlano{
-  display:none !important;
+#modalDevFase2 .dev2-fondo-opciones{
+  padding:2px 0 6px;
 }
 
-/* La paleta queda como selector principal */
+#modalDevFase2 .dev2-grad-extra{
+  display:contents;
+}
+
+#modalDevFase2 .dev2-fondo-opciones .pickr-host,
 #modalDevFase2 #dev2BtnGradiente,
 #modalDevFase2 .dev2-mas-color{
-  width:43px;
-  min-width:43px;
-  height:42px;
+  flex:0 0 auto;
+  width:clamp(34px, 10vw, 43px);
+  min-width:0;
+  height:40px;
+  min-height:40px;
+  margin:0;
+}
+
+#modalDevFase2 #dev2BtnGradiente,
+#modalDevFase2 .dev2-mas-color,
+#modalDevFase2 .dev2-recortar-fondo{
   padding:0;
   display:inline-flex;
   align-items:center;
   justify-content:center;
   border:none;
   border-radius:12px;
-  background:var(--ui-azul-claro);
-  color:#000;
+  background:var(--ui-azul-claro, #d1eeff);
+  color:#173b5c;
   cursor:pointer;
-  font-size:17px;
+  font-size:16px;
 }
 
 #modalDevFase2 #dev2BtnGradiente.activo,
-#modalDevFase2 .dev2-mas-color.activo{
-  background:var(--ui-azul-hover);
-  color:#fff;
+#modalDevFase2 .dev2-recortar-fondo.activo{
+  background:var(--ui-azul-hover, #91bfea);
+  color:#102f4e;
 }
 
-#modalDevFase2 .dev2-grad-extra{
+.dev2-fondo-efectos{
+  display:flex;
+  align-items:stretch;
+  gap:6px;
+  width:min(100%, 330px);
+  margin:0 auto;
+}
+
+.dev2-selector-fondo{
+  position:relative;
+  flex:1;
+  min-width:0;
+  color:#173b5c;
+}
+
+.dev2-selector-fondo summary{
   display:flex;
   align-items:center;
+  gap:8px;
+  min-height:39px;
+  padding:5px 10px;
+  box-sizing:border-box;
+  border:1px solid #b7d5ed;
+  border-radius:10px;
+  background:#fff;
+  font-size:13px;
+  font-weight:700;
+  list-style:none;
+  cursor:pointer;
+}
+
+.dev2-selector-fondo summary::-webkit-details-marker{display:none;}
+.dev2-selector-fondo summary .fa-chevron-down{margin-left:auto;font-size:10px;}
+.dev2-selector-fondo[open] summary .fa-chevron-down{transform:rotate(180deg);}
+
+#dev2EfectosLista{
+  position:absolute;
+  z-index:8;
+  bottom:calc(100% + 5px);
+  left:0;
+  right:0;
+  max-height:min(37vh, 315px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:4px;
+  border:1px solid #b7d5ed;
+  border-radius:11px;
+  background:#fff;
+  box-shadow:0 6px 20px rgba(20,55,88,.18);
+}
+
+#dev2EfectosLista button{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  width:100%;
+  min-height:35px;
+  padding:4px 7px;
+  border:0;
+  border-radius:7px;
+  background:transparent;
+  color:inherit;
+  font-size:13px;
+  text-align:left;
+  cursor:pointer;
+}
+
+#dev2EfectosLista button:hover,
+#dev2EfectosLista button:focus-visible,
+#dev2EfectosLista button[aria-pressed="true"]{
+  background:#e5f3ff;
+}
+
+#dev2EfectosLista button[aria-pressed="true"]{font-weight:700;}
+.dev2-selector-fondo i:first-child{
+  flex:0 0 1.1rem;
+  text-align:center;
+  color:#316791;
+}
+.dev2-selector-fondo [data-efecto="diagonal"] i,
+.dev2-selector-fondo summary[data-efecto="diagonal"] i:first-child{transform:rotate(-45deg);}
+.dev2-selector-fondo [data-efecto="reverse"] i,
+.dev2-selector-fondo summary[data-efecto="reverse"] i:first-child{transform:rotate(45deg);}
+
+#modalDevFase2 .dev2-recortar-fondo{flex:0 0 42px;}
+#modalDevFase2 .dev2-recortar-fondo:disabled{opacity:.45;cursor:default;}
+
+.dev2-difuminacion{
+  width:min(100%, 330px);
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin:5px auto 0;
+  color:#173b5c;
+  font-size:12px;
+  font-weight:700;
+}
+
+.dev2-difuminacion[hidden]{display:none;}
+.dev2-difuminacion input,
+.dev2-recorte-tamano input{
+  flex:1;
+  width:0;
+  min-width:0;
+  margin:0;
+  accent-color:#417fb5;
+}
+.dev2-difuminacion output{
+  min-width:3ch;
+  font-variant-numeric:tabular-nums;
+  text-align:right;
+}
+
+.dev2-estado-foto{
+  display:block;
+  margin:5px 0 0;
+  text-align:center;
+  font-size:12px;
+}
+.dev2-estado-foto[hidden]{display:none;}
+
+.dev2-foto-fondo{
+  position:absolute;
+  z-index:0;
+  top:0;
+  left:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+}
+
+#dev2RecorteDialogo{
+  box-sizing:border-box;
+  width:min(620px, calc(100% - 22px));
+  max-height:calc(100vh - 22px);
+  padding:15px;
+  overflow:auto;
+  border:0;
+  border-radius:18px;
+  background:#fff;
+  color:#173b5c;
+  text-align:center;
+  box-shadow:0 18px 60px rgba(0,0,0,.30);
+}
+
+#dev2RecorteDialogo::backdrop{background:rgba(0,0,0,.62);}
+#dev2RecorteDialogo h3{margin:0 0 5px;}
+#dev2RecorteDialogo p{margin:0;font-size:13px;}
+
+.dev2-recorte-imagen{
+  display:inline-block;
+  position:relative;
+  max-width:100%;
+  overflow:hidden;
+  vertical-align:top;
+  margin:10px auto;
+  border-radius:12px;
+  touch-action:none;
+  cursor:crosshair;
+}
+
+.dev2-recorte-imagen img{
+  display:block;
+  width:auto;
+  height:auto;
+  max-width:100%;
+  max-height:min(52vh, 440px);
+  user-select:none;
+}
+
+#dev2RecorteMarco{
+  position:absolute;
+  box-sizing:border-box;
+  min-width:0;
+  min-height:0;
+  padding:0;
+  border:2px solid #fff;
+  border-radius:0;
+  background:transparent;
+  box-shadow:0 0 0 1px #285879, 0 0 0 150vmax rgba(0,0,0,.52);
+  touch-action:none;
+  cursor:move;
+}
+
+#dev2RecorteMarco:focus-visible{outline:2px dashed #83c8ff;outline-offset:-5px;}
+
+.dev2-recorte-tamano{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:min(100%, 395px);
+  margin:5px auto 12px;
+  font-size:13px;
+  font-weight:700;
+}
+
+.dev2-recorte-acciones{
+  display:flex;
+  flex-wrap:wrap;
   justify-content:center;
   gap:7px;
-  flex-wrap:wrap;
-  min-width:0;
 }
 
-#modalDevFase2 #dev2Color3Wrap{
-  align-items:center;
+.dev2-recorte-acciones form{margin:0;}
+.dev2-recorte-acciones button{
+  min-height:38px;
+  padding:5px 11px;
+  border:0;
+  border-radius:10px;
+  background:#eaf5ff;
+  color:#173b5c;
+  font-size:13px;
+  font-weight:700;
+  cursor:pointer;
 }
-
-#modalDevFase2 .dev2-grad-forma{
-  height:42px;
-  max-width:120px;
-  min-width:104px;
-  padding:0 8px;
-  border-radius:12px;
-  border:1px solid rgba(0,0,0,.18);
-  background:#fff;
-  color:#000;
-  font-size:14px;
-}
+.dev2-recorte-acciones .dev2-recorte-aplicar{background:#b4dafa;}
 
 #modalDevFase2 .dev2-fila-fuente-tamano{
   width:min(540px, 94vw);
@@ -1816,30 +1976,8 @@ body.oscuro .devIndexBarBottom{
     font-size:13px;
   }
 
-  #modalDevFase2 .dev2-fondo-opciones,
-  #modalDevFase2 .dev2-grad-extra{
-    gap:6px;
-  }
-
-  #modalDevFase2 #dev2BtnGradiente,
-  #modalDevFase2 .dev2-mas-color{
-    width:39px;
-    min-width:39px;
-    height:39px;
-  }
-
-  #modalDevFase2 .pickr-host{
-    width:43px;
-    min-width:43px;
-    height:39px;
-    min-height:39px;
-  }
-
-  #modalDevFase2 .dev2-grad-forma{
-    height:39px;
-    min-width:94px;
-    max-width:108px;
-    font-size:13px;
+  #modalDevFase2 .dev2-fondo-opciones{
+    gap:5px;
   }
 
   #modalDevFase2 .dev2-fila-fuente-tamano{

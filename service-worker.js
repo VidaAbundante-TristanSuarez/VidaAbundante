@@ -1,4 +1,4 @@
-const VA_CACHE = "vida-abundante-pwa-v3";
+const VA_CACHE = "vida-abundante-pwa-v4";
 
 const APP_SHELL = [
   "/VidaAbundante/",
