@@ -1585,6 +1585,54 @@ body.oscuro .devIndexBarBottom{
   display:block;
 }
 
+#modalDevFase2 .dev2-sugerencia{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:5px;
+  padding:2px 0 5px;
+  font-size:12px;
+}
+#modalDevFase2 .dev2-sugerencia label{
+  flex:1 0 100%;
+  font-weight:700;
+}
+#modalDevFase2 .dev2-sugerencia select{
+  flex:1 1 155px;
+  min-width:0;
+  max-width:100%;
+  height:34px;
+  border:1px solid #b7d5ed;
+  border-radius:10px;
+  background:#fff;
+  color:#142838;
+  padding:0 6px;
+  font:inherit;
+}
+#modalDevFase2 .dev2-sugerencia button{
+  flex:0 0 auto;
+  min-height:34px;
+  border:0;
+  border-radius:10px;
+  background:var(--ui-azul-claro, #d1eeff);
+  color:#142838;
+  padding:5px 9px;
+  font:inherit;
+  font-weight:700;
+  cursor:pointer;
+}
+#modalDevFase2 .dev2-sugerencia button:disabled{
+  opacity:.5;
+  cursor:default;
+}
+#modalDevFase2 .dev2-sugerencia small{
+  flex:1 0 100%;
+  min-height:1.2em;
+  color:#3c5569;
+  font-size:10px;
+  line-height:1.3;
+}
+
 #modalDevFase2 .dev2-fondo-opciones{
   min-height:50px;
   display:flex;

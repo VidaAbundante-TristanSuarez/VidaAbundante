@@ -1,4 +1,5 @@
 import { efectosPaleta, cuartoColorPaleta, colorPaleta, fondoPaletaCSS, dibujarFondoPaleta } from "./fondos-paleta.js?v=20261207-1";
+import { extraerPaletaFondo, crearFondoArmonizado } from "./fondos-armonizados.js?v=20261216-1";
 import { subirArchivoR2, normalizarUrlImagen, urlMiniaturaImagen, vistaArchivadaImagen } from "./carga-imagenes.js?v=20261109-medios-1";
 import {segmentosDevocional, VOZ_VERSICULO_DEVOCIONAL, VOZ_COMENTARIO_NARRACION} from "./narracion-texto.js?v=20261207-1";
 import { actualizarAdorno, activarAdorno, esperarAdorno } from "./adornos-editor.js?v=20261102-notas-compartir-7";
@@ -45,6 +46,7 @@ function devLiberarInstantaneasPreview(){
 }
 
 async function devCapturarPreviewFase(fase){
+  if (fase === 2 && devSugerenciaPendiente) await devSugerenciaPendiente;
   const source = $(`dev${fase}Preview`);
   await Promise.all([
     esperarFuentesPreview(source), devEsperarImagenesNodo(source, 1800),
@@ -123,6 +125,9 @@ op: 0.35,
 
   // fase2 (9:7) settings
   f2: {
+    sugerencia: {activa:false, estilo:"manchas", variante:0},
+    fondoPersonalizado: false,
+    fondoManual: null,
     // ✅ Fondo diseñado fase 2: mantiene fondo plano y suma degradado
     baseTipo: "plano",          // "plano" | "gradiente"
   fondoColor: "#ffffff",
@@ -198,6 +203,11 @@ style: { upper:false, bold:false, italic:false, underline:false }
 };
 
 function devResetAjustesDevocionalNuevo(){
+  devSolicitudSugerencia++;
+  devFuenteSugerencia = devFondoSugerencia = devSugerenciaPendiente = null;
+  DEV.f2.sugerencia = {activa:false, estilo:"manchas", variante:0};
+  DEV.f2.fondoPersonalizado = false;
+  DEV.f2.fondoManual = null;
   devLiberarInstantaneasPreview();
   cancelarFondoEnCarga($("dev1Preview"));
   DEV.f1.editor = {}; DEV.f2.editor = {};
@@ -3354,8 +3364,112 @@ function dev2GradienteCSS(el,st) {
   }
 }
 
+// La misma imagen derivada se usa en preview y exportación. Nunca se muestra
+// una miniatura provisional ni se vuelve a descargar el fondo para recolorearlo.
+let devFuenteSugerencia = null, devFondoSugerencia = null;
+let devSolicitudSugerencia = 0, devSugerenciaPendiente = null;
+const DEV_CAMPOS_FONDO = ["baseTipo", "fondoColor", "gradienteColor2", "gradienteColor3", "gradienteColor4",
+  "usarColor2", "usarColor3", "usarColor4", "gradienteForma"];
+const dev2OrigenSugerencia = () => DEV.f1.fondoBlob || DEV.f1.fondoUrl || DEV.f1.fondoSrc || "";
+
+function dev2SincronizarSugerenciaUI(mensaje){
+  const st = DEV.f2, selector = $("dev2EstiloSugerido"), boton = $("dev2OtraPropuesta"), estado = $("dev2SugerenciaEstado");
+  if (selector) selector.value = st.sugerencia.activa ? st.sugerencia.estilo : "manual";
+  if (boton) {boton.disabled = !dev2OrigenSugerencia(); boton.textContent = st.sugerencia.activa ? "Otra propuesta" : "Proponer fondo";}
+  if (estado) {
+    if (mensaje !== undefined) estado.textContent = mensaje;
+    else if (st.sugerencia.activa) estado.textContent = devFondoSugerencia?.oscuro
+      ? "Tonos oscuros para acompañar la letra clara." : "Tonos claros para acompañar la letra oscura.";
+    else estado.textContent = "Ajuste manual. Podés volver a pedir una propuesta.";
+  }
+}
+
+function dev2MarcarFondoManual(restaurar = false){
+  devSolicitudSugerencia++;
+  devSugerenciaPendiente = null;
+  const st = DEV.f2;
+  if (restaurar && st.fondoManual) Object.assign(st, st.fondoManual);
+  st.sugerencia.activa = false;
+  st.fondoPersonalizado = true;
+  devFondoSugerencia = null;
+  if (restaurar) for (const [i, campo] of ["fondoColor", "gradienteColor2", "gradienteColor3", "gradienteColor4"].entries()) {
+    const input = dev2InputColorFondo(i + 1); if (input) input.value = st[campo];
+  }
+  devInvalidarPNGFinal();
+  dev2SincronizarSugerenciaUI();
+}
+
+function dev2ObtenerFondoSugerido(){
+  const st = DEV.f2, origen = dev2OrigenSugerencia();
+  if (!st.sugerencia.activa || !devFuenteSugerencia || devFuenteSugerencia.origen !== origen) return null;
+  const clave = JSON.stringify([origen, st.sugerencia.estilo, st.sugerencia.variante, st.color]);
+  if (devFondoSugerencia?.clave === clave) return devFondoSugerencia;
+  const resultado = crearFondoArmonizado({...devFuenteSugerencia, colorTexto:st.color,
+    estilo:st.sugerencia.estilo, variante:st.sugerencia.variante});
+  devFondoSugerencia = {...resultado, clave, dataUrl:resultado.canvas.toDataURL("image/png")};
+  [st.fondoColor, st.gradienteColor2, st.gradienteColor3, st.gradienteColor4] = resultado.colores;
+  st.usarColor2 = st.usarColor3 = st.usarColor4 = true;
+  st.gradienteForma = "manchas";
+  for (const [i, color] of resultado.colores.entries()) {
+    const input = dev2InputColorFondo(i + 1); if (input) input.value = color;
+  }
+  dev2ActualizarPanelUI();
+  return devFondoSugerencia;
+}
+
+function dev2SugerirFondo({estilo = DEV.f2.sugerencia.estilo, otra = false} = {}){
+  const st = DEV.f2, origen = dev2OrigenSugerencia();
+  if (!origen) {dev2SincronizarSugerenciaUI("Elegí un fondo en la fase 1 para recibir una propuesta."); return Promise.resolve();}
+  if (!st.sugerencia.activa) st.fondoManual = Object.fromEntries(DEV_CAMPOS_FONDO.map(c => [c, st[c]]));
+  st.sugerencia = {activa:true, estilo:estilo === "suavizado" ? "suavizado" : "manchas",
+    variante:otra ? (st.sugerencia.variante + 1) % 12 : st.sugerencia.variante};
+  const solicitud = ++devSolicitudSugerencia;
+  dev2SincronizarSugerenciaUI("Preparando un fondo que combine…");
+  const pendiente = (async () => {
+    try {
+      let fuente = devFuenteSugerencia;
+      if (fuente?.origen !== origen) {
+        const imagen = await devCanvasCargarImagen(origen, "fondo_fase_1.png", 10000);
+        if (solicitud !== devSolicitudSugerencia) return;
+        fuente = {origen, imagen, paleta:extraerPaletaFondo(imagen)};
+      }
+      if (solicitud !== devSolicitudSugerencia || origen !== dev2OrigenSugerencia()) return;
+      devFuenteSugerencia = fuente;
+      dev2ObtenerFondoSugerido();
+      devInvalidarPNGFinal();
+      dev2ActualizarPanelUI();
+      devRenderFase(2);
+    } catch (e) {
+      if (solicitud !== devSolicitudSugerencia) return;
+      dev2MarcarFondoManual(true);
+      dev2ActualizarPanelUI(); devRenderFase(2);
+      dev2SincronizarSugerenciaUI("No pude preparar la sugerencia. Podés reintentar o ajustar el fondo a mano.");
+      console.warn("Fondo sugerido:", e);
+    }
+  })();
+  devSugerenciaPendiente = pendiente;
+  void pendiente.finally(() => {if (devSugerenciaPendiente === pendiente) devSugerenciaPendiente = null;});
+  return pendiente;
+}
+
+window.dev2CambiarSugerencia = function(estilo){
+  if (estilo === "manual") {dev2MarcarFondoManual(true); dev2ActualizarPanelUI(); devRenderFase(2); return;}
+  return dev2SugerirFondo({estilo});
+};
+window.dev2OtraPropuesta = () => dev2SugerirFondo({otra:DEV.f2.sugerencia.activa});
+
 function dev2AplicarFondoBase(el, st = DEV.f2){
   if (!el) return;
+
+  const sugerido = st === DEV.f2 ? dev2ObtenerFondoSugerido() : null;
+  if (sugerido) {
+    el.style.backgroundColor = sugerido.union;
+    el.style.backgroundImage = `url("${sugerido.dataUrl}")`;
+    el.style.backgroundSize = "100% 100%";
+    el.style.backgroundPosition = "center";
+    el.style.backgroundRepeat = "no-repeat";
+    return;
+  }
 
   const tieneMezcla = !!st.usarColor2;
 
@@ -3406,6 +3520,7 @@ function dev2HostColorFondo(indice){
 }
 
 function dev2SetColorFondo(indice, hex){
+  dev2MarcarFondoManual();
   const color = devHexSeguro(hex) || "#ffffff";
 
   if (indice === 2) {
@@ -3448,6 +3563,7 @@ function dev2AsegurarBotonColor2(){
   btn.innerHTML = `<i class="fa-solid fa-plus"></i>`;
 
   btn.onclick = () => {
+    dev2MarcarFondoManual();
     DEV.f2.usarColor2 = true;
     DEV.f2.userChanged = true;
     dev2ActualizarPanelUI();
@@ -3635,6 +3751,7 @@ function dev2AsegurarControlesTextura(){
 
 function dev2ActualizarPanelUI(){
   const st = DEV.f2;
+  dev2SincronizarSugerenciaUI();
   const tab = ["fondo", "textura", "adorno"].includes(st.tabActiva)
     ? st.tabActiva
     : "fondo";
@@ -3735,6 +3852,7 @@ window.dev2MostrarTab = function(tab){
 };
 
 window.dev2ElegirBase = function(tipo){
+  dev2MarcarFondoManual();
   DEV.f2.baseTipo = tipo === "gradiente" ? "gradiente" : "plano";
   DEV.f2.userChanged = true;
   dev2ActualizarPanelUI();
@@ -3742,6 +3860,7 @@ window.dev2ElegirBase = function(tipo){
 };
 
 window.dev2AgregarColorFondo = function(){
+  dev2MarcarFondoManual();
   if(!DEV.f2.usarColor3)DEV.f2.usarColor3=true;
   else DEV.f2.usarColor4=true;
   DEV.f2.userChanged=true;
@@ -3750,6 +3869,7 @@ window.dev2AgregarColorFondo = function(){
 };
 
 window.dev2QuitarColorFondo = function(){
+  dev2MarcarFondoManual();
   if(DEV.f2.usarColor4)DEV.f2.usarColor4=false;
   else if(DEV.f2.usarColor3)DEV.f2.usarColor3=false;
   else DEV.f2.usarColor2=false;
@@ -3968,8 +4088,9 @@ async function devEsperarImagenesNodo(root, timeoutMs = 5000){
 
 function devDibujarUnionSuaveFinal(ctx, W, y){
   const escala=W/1080;
-  const c1 = devHexSeguro(DEV.f2?.fondoColor) || "#ffffff";
-  const c2 = devHexSeguro(DEV.f2?.gradienteColor2) || c1;
+  const sugerido = dev2ObtenerFondoSugerido();
+  const c1 = sugerido?.union || devHexSeguro(DEV.f2?.fondoColor) || "#ffffff";
+  const c2 = sugerido?.union || devHexSeguro(DEV.f2?.gradienteColor2) || c1;
 
   // banda suave que tapa el corte seco
   const alto = 72*escala;
@@ -4528,6 +4649,8 @@ function devCanvasUrlDesdeCssUrl(cssUrl){
 
 async function devCanvasDibujarFondoF2(ctx, w, h, romboImg = null){
   const st = DEV.f2;
+  const sugerido = dev2ObtenerFondoSugerido();
+  if (sugerido) {ctx.drawImage(sugerido.canvas, 0, 0, w, h); return;}
   const colores=dev2ColoresFondo(st);
   const [c1,c2,c3=c2,c4]=colores;
 
@@ -4665,7 +4788,6 @@ async function devRenderFinalCanvasDirectoAPK(cFinal, ctx, W = 1080, H = 1920, o
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, W, H1);
   if (fondoF1) devCanvasDibujarCover(ctx, fondoF1, 0, 0, W, H1);
-  devDibujarPreviewTexto(ctx, 1, W);
   ctx.restore();
 
   informar("Dibujando Fase 2");
@@ -4696,12 +4818,16 @@ async function devRenderFinalCanvasDirectoAPK(cFinal, ctx, W = 1080, H = 1920, o
       f2ctx.drawImage(adornoImg,(r.left-sr.left)*scale,(r.top-sr.top)*scale,r.width*scale,r.height*scale);f2ctx.restore();
     }
   }
-  devDibujarPreviewTexto(f2ctx, 2, W);
   ctx.drawImage(f2Canvas, 0, H1);
   try { f2Canvas.width = 0; f2Canvas.height = 0; } catch {}
 
   informar("Terminando composición");
   devDibujarUnionSuaveFinal(ctx, W, H1);
+  // La unión se pinta bajo las letras para conservar su color y legibilidad.
+  devDibujarPreviewTexto(ctx, 1, W);
+  ctx.save(); ctx.translate(0, H1);
+  devDibujarPreviewTexto(ctx, 2, W);
+  ctx.restore();
 
   const listo = makeRoundedCanvas(cFinal, 52*factor);
   const ahora = performance?.now ? performance.now() : Date.now();
@@ -5000,6 +5126,8 @@ if (typeof window.initPickrEnHosts === "function") {
 
   dev2ActualizarPanelUI();
 
+  if (!DEV.f2.fondoPersonalizado || DEV.f2.sugerencia.activa) await dev2SugerirFondo();
+
   requestAnimationFrame(()=>{
 
     // ✅ SOLO sugerimos una vez (si el usuario no tocó nada aún)
@@ -5291,6 +5419,7 @@ function bindInputs(){
   const fondo2 = $("dev2Fondo");
   if (fondo2) {
     fondo2.addEventListener("input", ()=>{
+      dev2MarcarFondoManual();
       DEV.f2.fondoColor = fondo2.value || "#ffffff";
       DEV.f2.userChanged = true;
       devRenderFase(2);
@@ -5300,6 +5429,7 @@ function bindInputs(){
 const gradColor2 = $("dev2GradColor2");
 if (gradColor2) {
   gradColor2.addEventListener("input", ()=>{
+    dev2MarcarFondoManual();
     DEV.f2.usarColor2 = true;
     DEV.f2.gradienteColor2 = gradColor2.value || "#d1eeff";
     DEV.f2.userChanged = true;
@@ -5311,6 +5441,7 @@ if (gradColor2) {
 const gradColor3 = $("dev2GradColor3");
 if (gradColor3) {
   gradColor3.addEventListener("input", ()=>{
+    dev2MarcarFondoManual();
     DEV.f2.usarColor2 = true;
     DEV.f2.usarColor3 = true;
     DEV.f2.gradienteColor3 = gradColor3.value || "#a6d0ff";
@@ -5326,6 +5457,7 @@ if (gradColor3) {
   const gradForma = $("dev2GradForma");
   if (gradForma) {
     gradForma.addEventListener("change", ()=>{
+      dev2MarcarFondoManual();
       DEV.f2.gradienteForma = gradForma.value || "vertical";
       DEV.f2.userChanged = true;
       devRenderFase(2);

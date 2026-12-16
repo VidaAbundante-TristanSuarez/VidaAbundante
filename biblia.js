@@ -1,4 +1,5 @@
 import { efectosPaleta, cuartoColorPaleta, colorPaleta, fondoPaletaCSS } from "./fondos-paleta.js?v=20261207-1";
+import { paginarNotaConSentido } from './paginacion-notas.js?v=20261216-1';
 import { actualizarAdorno, activarAdorno, esperarAdorno } from "./adornos-editor.js?v=20261102-notas-compartir-7";
 import { interpretarMarkdownNota, enlaceNotaSeguro } from "./notas-markdown.js?v=20261119-notas-1";
 import { elegirResolucionImagen, dimensionesExportacion, conProgresoExportacion } from "./exportacion-imagen.js?v=20261102-agenda-imagenes-8";
@@ -13333,7 +13334,7 @@ function vaNotaEstilo(datos = {}, tamano = 18) {
 
 function vaNotaNormalizar(texto, formato = {}) {
   const base = vaNotaEstilo({}, Number(formato?.tamano) || 18);
-  const entradas = (Array.isArray(formato?.rangos) ? formato.rangos : []).filter(r =>
+  const entradas = (Array.isArray(formato?.rangos) ? formato.rangos : Object.values(formato?.rangos || {})).filter(r => r &&
     Number.isInteger(r.inicio) && Number.isInteger(r.fin) && r.inicio >= 0 && r.fin > r.inicio && r.inicio < texto.length
   ).sort((a, b) => a.inicio - b.inicio);
   const rangos = [];
@@ -13943,7 +13944,7 @@ async function notaShareEsperarFuentes(modelo) {
 }
 
 // El mismo plan de líneas mide, pagina y dibuja el PNG; no se captura texto HTML.
-function notaSharePlanTexto(modelo, contexto = null) {
+function notaSharePlanTexto(modelo, contexto = null, desde = 0, hasta = modelo.texto.length, medidasCache = new Map()) {
   const ctx = contexto || document.createElement('canvas').getContext('2d');
   if (!ctx) throw new Error('No pude iniciar el lienzo de la nota.');
   const fuente = modelo.fuente || vaEstiloFuenteUsuario(), formato = vaNotaNormalizar(modelo.texto, modelo.formato);
@@ -13952,16 +13953,22 @@ function notaSharePlanTexto(modelo, contexto = null) {
   const agrupar = caracteres => {
     const grupos = [];
     for (const c of caracteres) {
-      const font = notaShareFont(c.estilo, fuente), clave = font + '|' + c.estilo.fondo + '|' + c.estilo.underline + '|' + c.estilo.upper;
+      const font = notaShareFont(c.estilo, fuente), clave = font + '|' + c.estilo.fondo + '|' + c.estilo.underline + '|' + c.estilo.tachado + '|' + c.estilo.upper;
       const ultimo = grupos[grupos.length - 1];
       if (ultimo?.clave === clave) { ultimo.original += c.original; ultimo.texto += c.texto; ultimo.fin = c.fin; }
       else grupos.push({clave, font, estilo: c.estilo, original: c.original, texto: c.texto, inicio: c.inicio, fin: c.fin});
     }
-    for (const g of grupos) { ctx.font = g.font; g.ancho = ctx.measureText(g.texto).width; }
+    for (const g of grupos) {
+      const clave = g.font + '|' + g.texto;
+      if (!medidasCache.has(clave)) {ctx.font = g.font; medidasCache.set(clave, ctx.measureText(g.texto).width);}
+      g.ancho = medidasCache.get(clave);
+    }
     return grupos;
   };
   const medir = caracteres => agrupar(caracteres).reduce((n,g) => n + g.ancho, 0);
-  for (const bloque of notaShareBloques(modelo)) {
+  for (const original of notaShareBloques(modelo)) {
+    if (original.fin <= desde || original.inicio >= hasta || original.tipo === 'firma' && hasta < modelo.texto.length) continue;
+    const bloque = {...original, inicio: Math.max(desde, original.inicio), fin: Math.min(hasta, original.fin), antes: original.inicio < desde ? 0 : original.antes};
     const primeraLineaBloque = lineas.length;
     let pos = bloque.inicio, pendiente = [], primera = true;
     const agregarLinea = (salto = '') => {
@@ -13974,7 +13981,7 @@ function notaSharePlanTexto(modelo, contexto = null) {
     const caracteres = segmentos(modelo.texto.slice(bloque.inicio, bloque.fin)).map(original => {
       const inicio = pos; pos += original.length;
       const r = formato.rangos.find(r => inicio >= r.inicio && inicio < r.fin) || vaNotaEstilo({}, formato.tamano);
-      return {original, texto: r.upper ? original.toLocaleUpperCase('es') : original, inicio, fin: pos, estilo: {...r, familia: bloque.tipo === 'versiculo' ? fuente.familiaVersiculo || fuente.familia : fuente.familia}};
+      return {original, texto: r.upper ? original.toLocaleUpperCase('es') : original, inicio, fin: pos, estilo: {...r, familia: r.codigo ? 'monospace' : bloque.tipo === 'versiculo' ? fuente.familiaVersiculo || fuente.familia : fuente.familia}};
     });
     const tokens = [];
     for (const c of caracteres) {
@@ -14002,25 +14009,17 @@ function notaSharePlanTexto(modelo, contexto = null) {
 }
 
 function notaSharePaginar(modelo) {
-  const lineas = notaSharePlanTexto(modelo), firma = lineas.filter(l => l.tipo === 'firma');
-  const contenido = lineas.filter(l => l.tipo !== 'firma');
+  const ctx = document.createElement('canvas').getContext('2d'), medidas = new Map();
+  const lineas = notaSharePlanTexto(modelo, ctx, 0, modelo.texto.length, medidas), firma = lineas.filter(l => l.tipo === 'firma');
   const firmaAlto = firma.reduce((n,l)=>n+l.alto,0), reserva = firma.length ? firmaAlto + 12 : 0;
-  const limite = 960 - modelo.caja.y - 44 - reserva, paginas = [];
-  let actual = [], alto = 0;
-  const cerrar = () => {
-    const altoTexto = Math.max(1, alto + reserva), altoImagen = Math.ceil(modelo.caja.y + altoTexto + 44);
+  const limite = 960 - modelo.caja.y - 44 - reserva;
+  const paginas = paginarNotaConSentido({texto: modelo.texto, bloques: notaShareBloques(modelo), limite,
+    medir: (desde, hasta) => notaSharePlanTexto(modelo, ctx, desde, hasta, medidas)});
+  return paginas.map(pagina => {
+    const altoTexto = Math.max(1, pagina.alto + reserva), altoImagen = Math.ceil(modelo.caja.y + altoTexto + 44);
     if (altoImagen > 960) throw new Error('El texto supera el espacio disponible. Reducí la letra o movelo más arriba.');
-    paginas.push({lineas: actual, firma, altoTexto, altoImagen, desde: actual[0]?.inicio || 0, hasta: actual.at(-1)?.fin || 0}); actual=[]; alto=0;
-  };
-  for (const l of contenido) {
-    const espacio = (actual.length ? l.antes : 0) + l.alto;
-    if (l.alto > limite) throw new Error('Una línea no cabe en el alto máximo. Reducí la letra o movela más arriba.');
-    if (actual.length && alto + espacio > limite) cerrar();
-    actual.push({...l, y: alto + (actual.length ? l.antes : 0)});
-    alto += (actual.length > 1 ? l.antes : 0) + l.alto;
-  }
-  if (actual.length || !paginas.length) cerrar();
-  return paginas;
+    return {...pagina, firma, altoTexto, altoImagen};
+  });
 }
 
 function notaSharePintarLineas(ctx, lineas, caja, color, firmaY = null) {
@@ -14043,6 +14042,7 @@ function notaSharePintarLineas(ctx, lineas, caja, color, firmaY = null) {
       ctx.globalAlpha=l.tipo==='citas' ? .7 : 1;
       ctx.fillText(g.texto,g.x,base);
       if(g.estilo.underline){ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=Math.max(1,g.estilo.tamano*.045);ctx.beginPath();ctx.moveTo(g.x,base+Math.max(2,descenso*.5));ctx.lineTo(g.x+g.ancho,base+Math.max(2,descenso*.5));ctx.stroke();}
+      if(g.estilo.tachado){ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=Math.max(1,g.estilo.tamano*.045);ctx.beginPath();ctx.moveTo(g.x,base-ascenso*.35);ctx.lineTo(g.x+g.ancho,base-ascenso*.35);ctx.stroke();}
       ctx.globalAlpha=1;
     }
     if(firmaY!==null)yFirma+=l.alto;
@@ -14338,7 +14338,7 @@ function notaImagenDB() {
 function notaImagenIdentidad(datos, clave) {
   const fuente = vaEstiloFuenteUsuario();
   const texto = String(datos.texto || ''), versiculo = String(datos.versiculo || '');
-  const huella = JSON.stringify([3, datos.titulo, datos.referencia, versiculo, texto, vaNotaNormalizar(texto, datos.notaFormato), vaNotaNormalizar(versiculo, datos.versiculoFormato), datos.fondo, fuente]);
+  const huella = JSON.stringify([4, datos.titulo, datos.referencia, versiculo, texto, vaNotaNormalizar(texto, datos.notaFormato), vaNotaNormalizar(versiculo, datos.versiculoFormato), datos.fondo, fuente]);
   const propietario = typeof uid !== 'undefined' && uid ? uid : 'local';
   return {id: `${propietario}:${String(clave || 'nota').replace(/^(panel|nota)_/, '')}`, huella};
 }

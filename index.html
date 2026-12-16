@@ -167,7 +167,7 @@
 </script>
 
 <link rel="stylesheet" href="styles.css?v=20261119-visibilidad-1">
-<link rel="stylesheet" href="devocionales.css?v=20261109-medios-1">
+<link rel="stylesheet" href="devocionales.css?v=20261216-1">
 <link rel="stylesheet" href="subidos.css?v=20261124-numeros-versiculos-1">
 <link rel="stylesheet" href="materiales/ediciones.css?v=2">
 <link rel="stylesheet" href="compartidos.css?v=20261109-medios-1">
@@ -1266,6 +1266,16 @@
 
       <!-- FONDO: plano / degradado -->
       <div id="dev2PaneFondo" class="dev2-diseno-pane activo">
+        <div class="dev2-sugerencia">
+          <label for="dev2EstiloSugerido">Fondo que combina</label>
+          <select id="dev2EstiloSugerido" onchange="dev2CambiarSugerencia(this.value)">
+            <option value="manchas">Manchas suaves</option>
+            <option value="suavizado">Mismo fondo difuminado</option>
+            <option value="manual" selected>Manual</option>
+          </select>
+          <button type="button" id="dev2OtraPropuesta" onclick="dev2OtraPropuesta()">Proponer fondo</button>
+          <small id="dev2SugerenciaEstado" role="status" aria-live="polite"></small>
+        </div>
         <div class="dev2-fondo-opciones">
           <button type="button" id="dev2BtnPlano" class="dev2-modo-btn activo"
                   onclick="dev2ElegirBase('plano')" title="Fondo plano" aria-label="Fondo plano">
@@ -1784,10 +1794,10 @@
   }
 }
 </script>
-<script type="module" src="./biblia.js?v=20261207-1"></script>
+<script type="module" src="./biblia.js?v=20261216-1"></script>
 <script type="module" src="biblia.audio.js?v=20261207-1"></script>
 <script type="module" src="biblia.tts.js?v=20260714-tts-arpa-web-priority-3"></script>
-<script type="module" src="devocionales.js?v=20261207-1"></script>
+<script type="module" src="devocionales.js?v=20261216-1"></script>
 <script type="module" src="Subidos.js?v=20261124-numeros-versiculos-1"></script>
 <script type="module" src="ABC/abc.js?v=20260705-abc-sticky-9"></script>
 <script type="module" src="materiales/Recursos.js?v=20261109-medios-1"></script>
