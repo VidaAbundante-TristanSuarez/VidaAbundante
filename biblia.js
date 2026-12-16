@@ -1,4 +1,5 @@
 import { efectosPaleta, cuartoColorPaleta, colorPaleta, fondoPaletaCSS } from "./fondos-paleta.js?v=20261207-1";
+import { sombraIluminacionTexto, actualizarBotonLuzWrapper } from "./efectos-devocional.js?v=20261216-5";
 import { paginarNotaConSentido } from './paginacion-notas.js?v=20261216-1';
 import { actualizarAdorno, activarAdorno, esperarAdorno } from "./adornos-editor.js?v=20261102-notas-compartir-7";
 import { interpretarMarkdownNota, enlaceNotaSeguro } from "./notas-markdown.js?v=20261119-notas-1";
@@ -1203,6 +1204,7 @@ let seleccionImagenOrden = [];
 let fondoFinal = null;
 let editorTextoBiblia = {};
 let editorTextoBibliaClave = "";
+let efectoTextoBiblia = "wrapper";
 let fondoFinalBlobUrl = null; // ✅ fondo seguro para html2canvas
 let creandoNotaLibre = false; // ✅ estado: nota sin versículo
 
@@ -4774,6 +4776,33 @@ function initPersonalizarListeners() {
   });
 }
 
+function bibliaLuzActiva(){
+  return !modoImagenLibre && origenModalImagen === "biblia" && efectoTextoBiblia === "luz";
+}
+function bibliaSincronizarEfectoTexto(){
+  const boton = document.getElementById("bibliaEfectoTexto"), luz = bibliaLuzActiva();
+  if (boton) {
+    boton.hidden = modoImagenLibre || origenModalImagen !== "biblia";
+    boton.style.setProperty("display", boton.hidden ? "none" : "inline-flex", "important");
+  }
+  actualizarBotonLuzWrapper(boton, luz);
+  const host = document.getElementById("colorOpacidadBibliaHost");
+  const titulo = luz ? "Color de la iluminación" : "Color del wrapper";
+  if (host) {host.title = titulo; host.setAttribute("aria-label", titulo);}
+  document.getElementById("personalizarOpacidad")?.setAttribute("aria-label", luz ? "Opacidad de la iluminación" : "Opacidad del wrapper");
+}
+function bibliaSombrasTexto(color, escala, contorno){
+  const sombras = [textShadowLegibleBiblia(color, escala, contorno)];
+  if (bibliaLuzActiva()) sombras.push(sombraIluminacionTexto({activa:true,
+    color:document.getElementById("colorOpacidadBiblia")?.value || "#000000",
+    opacidad:Number(document.getElementById("personalizarOpacidad")?.value ?? .35)}, escala));
+  return sombras.filter(Boolean).join(',');
+}
+window.bibliaAlternarEfectoTexto = () => {
+  efectoTextoBiblia = efectoTextoBiblia === "luz" ? "wrapper" : "luz";
+  actualizarPreview();
+};
+
 document.addEventListener("DOMContentLoaded", initPersonalizarListeners);
 window.addEventListener("beforeunload", () => {
   vaGuardarSnapshotVisual();
@@ -6249,6 +6278,7 @@ function vaImgCapturarEstadoDisenoActual() {
     userSetFontSize: !!userSetFontSize,
 
     controles: {
+      efectoTexto: efectoTextoBiblia,
       tamano: String(seleccion ? editor.opts.baseFontSize : sizeInput?.value || ""),
       colorTexto: String(seleccion ? editor.opts.baseColor : colorInput?.value || "#000000"),
       opacidad: opInput ? String(opInput.value || "0.35") : "0.35",
@@ -6336,6 +6366,7 @@ async function vaImgAplicarEstadoDisenoGuardado(item = {}) {
   };
 
   const controles = estado.controles || {};
+  efectoTextoBiblia = controles.efectoTexto === "luz" ? "luz" : "wrapper";
 
   vaImgSetInputValue("personalizarTamaño", controles.tamano);
   vaImgSetInputValue("personalizarColor", controles.colorTexto || "#000000");
@@ -6789,7 +6820,7 @@ function bibliaWrapperVisualDataUrl(op, color){
 function aplicarWrapperBibliaImagen(wrapper, op, color, partes = {}){
   if (!wrapper) return;
 
-  const raw = Math.max(0, Math.min(1, Number(op) || 0));
+  const raw = bibliaLuzActiva() ? 0 : Math.max(0, Math.min(1, Number(op) || 0));
   const esCrearBiblia = !modoImagenLibre && origenModalImagen === "biblia";
 
   wrapper.style.padding = "0px";
@@ -6862,6 +6893,7 @@ function actualizarPreview() {
   const wrapper = document.getElementById("previewTextoWrapper");
 
   if (!previewImagen || !previewTexto || !previewTextoBack || !wrapper) return;
+  bibliaSincronizarEfectoTexto();
   if (!modoImagenLibre && origenModalImagen === "biblia") restaurarControlesTexto(previewImagen);
   else desactivarEditorTexto(previewImagen);
 
@@ -7139,7 +7171,7 @@ function actualizarPreview() {
   previewTextoBack.style.color = outlineColor;
   previewTextoBack.style.WebkitTextStroke = `${strokePx}px ${outlineColor}`;
   previewTextoBack.style.webkitTextFillColor = "transparent";
-  previewTextoBack.style.textShadow = textShadowLegibleBiblia(
+  previewTextoBack.style.textShadow = bibliaSombrasTexto(
     color,
     outlineScale,
     outlineColor
@@ -7166,7 +7198,7 @@ function actualizarPreview() {
       stage: previewImagen, target: innerFront, backTarget: innerBack,
       state: editorTextoBiblia, fontPx: finalSize, baseColor:color, baseFontSize: Number(sizeSlider?.value || finalSize),
       baseOutline: outlineColor,
-      outlineShadow: elegido => textShadowLegibleBiblia(color, outlineScale, elegido),
+      outlineShadow: elegido => bibliaSombrasTexto(color, outlineScale, elegido),
       formatControls: '#textStyles,#btnFuentes,#listaFuentes,#boxControlesTexto,.pickr-host',
       controlsRoot: document.getElementById('modalPersonalizar'),
       onSelectionChange: vaSyncSeleccionImagen,
@@ -7432,7 +7464,8 @@ async function generarImagenFinal(opts = {}) {
       ctx.scale(scale, scale);
       try {
         dibujarCajaTexto(ctx, {stage:instantanea.stage, target:front, backTarget:back,
-          aplicar:false, escalaSalida:scale, resaltadoDOM:true, highlightRoot:back,
+          aplicar:false, escalaSalida:scale, resaltadoDOM:!bibliaLuzActiva(), highlightRoot:back,
+          sombrasSeparadas:bibliaLuzActiva(),
           outline:editor?.baseOutline || getComputedStyle(back).color,
           outlineShadow:editor?.outlineShadow});
       } finally { ctx.restore(); }
@@ -7944,6 +7977,7 @@ async function descargarArchivoBibliaPreparado(file) {
 
 // ================= ⭐ RESET DEL MODAL  =======================
 function resetModalPersonalizar() {
+  efectoTextoBiblia = "wrapper";
   editorTextoBiblia = {};
   editorTextoBibliaClave = "";
   cancelarFondoEnCarga(document.getElementById("previewImagen"));
@@ -8117,6 +8151,7 @@ function getRenderKey() {
     color,
     opBack,
     JSON.stringify(editorTextoBiblia),
+    efectoTextoBiblia,
     JSON.stringify(textStyle), fuenteActual,
     preview.__vaEditor?.opts?.fontPx || document.getElementById("personalizarTamaño")?.value,
     getComputedStyle(document.getElementById("previewTextoBack") || preview).textShadow,

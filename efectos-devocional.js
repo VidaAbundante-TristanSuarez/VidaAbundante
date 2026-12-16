@@ -19,50 +19,42 @@ export function sombraIluminacionTexto(iluminacion = {}, escala = 1) {
     `0 0 ${px(24)} rgba(${rgb.join(',')},${opacidad * .75})`].join(',');
 }
 
-// Mezcla las dos superficies reales: sirve con foto recortada, difuminada,
-// degradado y texturas. No depende de Canvas.filter (WebView de Android).
-export function suavizarUnionFondos(ctx, fondoFase2, {ancho, corte, alto = 150 * ancho / 1080,
-  crear = () => document.createElement('canvas')} = {}) {
+export function actualizarBotonLuzWrapper(boton, luz) {
+  if (!boton) return;
+  boton.innerHTML = `<i class="fa-solid ${luz ? 'fa-wand-magic-sparkles' : 'fa-circle-half-stroke'}" aria-hidden="true"></i>`;
+  boton.setAttribute('aria-pressed', String(luz));
+  boton.title = luz ? 'Iluminación activa. Cambiar a wrapper' : 'Wrapper activo. Cambiar a iluminación';
+  boton.setAttribute('aria-label', boton.title);
+}
+
+// Suavizar sólo la costura ya compuesta. Los píxeles conservan su orden:
+// no se reflejan bordes, no se estiran filas ni se desplaza ningún recorte.
+// El filtro vertical evita Canvas.filter para funcionar también en WebView.
+export function suavizarUnionFondos(ctx, fondoFase2, {ancho, corte, alto = 48 * ancho / 1080} = {}) {
   const banda = Math.floor(Math.min(alto, corte, fondoFase2?.height || 0));
   if (banda < 1 || !(ancho > 0)) return;
-  const crearBanda = () => {
-    const canvas = crear(); canvas.width = ancho; canvas.height = banda * 2;
-    const contexto = canvas.getContext('2d');
-    if (!contexto) throw new Error('No pude preparar la transición entre los fondos.');
-    return {canvas, contexto};
-  };
-  const superior = crearBanda(), inferior = crearBanda();
-  try {
-    const arriba = superior.contexto, abajo = inferior.contexto;
-    // Prolongar cada borde por reflexión permite cruzarlos a ambos lados de
-    // la unión sin desplazar el encuadre ni estirar una fila de píxeles.
-    arriba.drawImage(ctx.canvas, 0, corte - banda, ancho, banda, 0, 0, ancho, banda);
-    arriba.save(); arriba.translate(0, banda * 2); arriba.scale(1, -1);
-    arriba.drawImage(ctx.canvas, 0, corte - banda, ancho, banda, 0, 0, ancho, banda);
-    arriba.restore();
-    abajo.save(); abajo.translate(0, banda); abajo.scale(1, -1);
-    abajo.drawImage(fondoFase2, 0, 0, ancho, banda, 0, 0, ancho, banda);
-    abajo.restore();
-    abajo.drawImage(fondoFase2, 0, 0, ancho, banda, 0, banda, ancho, banda);
-
-    // La curva tiene pendiente cero en sus extremos: no deja otra raya donde
-    // empieza o termina la transición. No se agrega ninguna franja de color.
-    const mascara = abajo.createLinearGradient(0, 0, 0, banda * 2);
-    for (let i = 0; i <= 16; i++) {
-      const t = i / 16, alpha = t * t * t * (t * (t * 6 - 15) + 10);
-      mascara.addColorStop(t, `rgba(0,0,0,${alpha})`);
+  const h = banda * 2, w = Math.floor(ancho), y0 = Math.round(corte) - banda;
+  const imagen = ctx.getImageData(0, y0, w, h);
+  const original = imagen.data.slice();
+  let suavizada = original;
+  const radio = Math.max(1, Math.round(banda / 5)), divisor = radio * 2 + 1;
+  for (let pasada = 0; pasada < 3; pasada++) {
+    const siguiente = new Uint8ClampedArray(original.length);
+    for (let x = 0; x < w; x++) for (let canal = 0; canal < 4; canal++) {
+      const indice = y => (Math.max(0, Math.min(h - 1, y)) * w + x) * 4 + canal;
+      let suma = 0;
+      for (let k = -radio; k <= radio; k++) suma += suavizada[indice(k)];
+      for (let y = 0; y < h; y++) {
+        siguiente[(y * w + x) * 4 + canal] = suma / divisor;
+        suma += suavizada[indice(y + radio + 1)] - suavizada[indice(y - radio)];
+      }
     }
-    abajo.globalCompositeOperation = 'destination-in';
-    abajo.fillStyle = mascara; abajo.fillRect(0, 0, ancho, banda * 2);
-    ctx.save();
-    try {
-      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-      ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
-      ctx.drawImage(superior.canvas, 0, corte - banda);
-      ctx.drawImage(inferior.canvas, 0, corte - banda);
-    } finally {ctx.restore();}
-  } finally {
-    superior.canvas.width = superior.canvas.height = 1;
-    inferior.canvas.width = inferior.canvas.height = 1;
+    suavizada = siguiente;
   }
+  for (let y = 0; y < h; y++) {
+    const t = Math.min(1, Math.abs(y + .5 - banda) / banda);
+    const peso = 1 - t * t * (3 - 2 * t);
+    for (let i = y * w * 4; i < (y + 1) * w * 4; i++) imagen.data[i] = original[i] * (1 - peso) + suavizada[i] * peso;
+  }
+  ctx.putImageData(imagen, 0, y0);
 }

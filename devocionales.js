@@ -1,5 +1,5 @@
 import { efectosPaleta, cuartoColorPaleta, colorPaleta, fondoPaletaCSS, dibujarFondoPaleta } from "./fondos-paleta.js?v=20261207-1";
-import { sombraIluminacionTexto, suavizarUnionFondos } from "./efectos-devocional.js?v=20261216-4";
+import { sombraIluminacionTexto, suavizarUnionFondos, actualizarBotonLuzWrapper } from "./efectos-devocional.js?v=20261216-5";
 import { extraerPaletaFondo, armonizarPaletaFondo, encuadrarFondo, dibujarFotoFondo,
   crearFotoDifuminada, crearManchasSuaves } from "./fondos-armonizados.js?v=20261216-2";
 import { subirArchivoR2, normalizarUrlImagen, urlMiniaturaImagen, vistaArchivadaImagen } from "./carga-imagenes.js?v=20261109-medios-1";
@@ -61,6 +61,7 @@ async function devCapturarPreviewFase(fase){
   const snapshot = crearInstantaneaPreview(source);
   if (!snapshot) throw new Error("No pude leer la preview de la fase " + fase);
   snapshot.texto = snapshot.get($(`dev${fase}Texto`));
+  if (fase === 1) snapshot.efectoTexto = DEV.f1.efectoTexto;
   if(fase===2)snapshot.texturas=devOpcionesTexturas();
   DEV_EXPORT_PREVIEWS.get(fase)?.remove();
   DEV_EXPORT_PREVIEWS.set(fase, snapshot);
@@ -74,7 +75,7 @@ function devDibujarPreviewTexto(ctx, fase, anchoSalida=1080){
   const scale = anchoSalida / snapshot.width;
   ctx.save(); ctx.scale(scale, scale);
   try {
-    dibujarCajaTexto(ctx, {stage:snapshot.stage, target:snapshot.texto, aplicar:false, escalaSalida:scale, sombrasSeparadas:true, resaltadoDOM:fase === 1});
+    dibujarCajaTexto(ctx, {stage:snapshot.stage, target:snapshot.texto, aplicar:false, escalaSalida:scale, sombrasSeparadas:true, resaltadoDOM:fase === 1 && snapshot.efectoTexto !== "luz"});
   } finally { ctx.restore(); }
 }
 
@@ -115,6 +116,7 @@ const DEV = {
 
   // fase1 (9:9) settings
   f1: {
+efectoTexto: "wrapper",
 fondoUrl: null,
 fondoBlob: null,
 fondoSrc: "",
@@ -205,6 +207,7 @@ style: { upper:false, bold:false, italic:false, underline:false }
 };
 
 function devResetAjustesDevocionalNuevo(){
+  DEV.f1.efectoTexto = "wrapper";
   DEV.f2.iluminacion = {activa:true, color:"#ffffff", opacidad:.8};
   dev2FondoOriginal = dev2FondoPendiente = dev2MuestraFoto = null;
   dev2ErrorFoto = false;
@@ -2338,8 +2341,24 @@ function textShadowLegibleFinal(textHex, scale = 1, outlineHex = null){
 function devSombrasTexto(fase, color, escala, contorno){
   const sombras = [textShadowLegibleFinal(color, escala, contorno)];
   if (fase === 2) sombras.push(sombraIluminacionTexto(DEV.f2.iluminacion, escala));
+  if (fase === 1 && DEV.f1.efectoTexto === "luz") sombras.push(sombraIluminacionTexto({
+    activa:true, color:DEV.f1.opColor, opacidad:DEV.f1.op}, escala));
   return sombras.filter(Boolean).join(',');
 }
+
+function devSincronizarEfectoFase1(){
+  const luz = DEV.f1.efectoTexto === "luz";
+  actualizarBotonLuzWrapper($("dev1EfectoTexto"), luz);
+  const titulo = luz ? "Color de la iluminación" : "Color del wrapper";
+  const host = $("dev1OpColorHost");
+  if (host) {host.title = titulo; host.setAttribute("aria-label", titulo);}
+  $("dev1Opacidad")?.setAttribute("aria-label", luz ? "Opacidad de la iluminación" : "Opacidad del wrapper");
+}
+window.devAlternarEfectoFase1 = () => {
+  DEV.f1.efectoTexto = DEV.f1.efectoTexto === "luz" ? "wrapper" : "luz";
+  devInvalidarPNGFinal();
+  devRenderFase(1);
+};
 
 function dev2SincronizarIluminacion(){
   const st = DEV.f2.iluminacion, boton = $("dev2LuzToggle"), color = $("dev2LuzColor"), opacidad = $("dev2LuzOpacidad");
@@ -2992,7 +3011,7 @@ function buildFase1HTML(versiculoCanvasPx, scale){
     - box-decoration-break lo clona por cada renglón real.
   */
   const rgbF1 = hexToRgb(DEV.f1.opColor || "#000000");
-  const alphaF1 = Math.max(0, Math.min(1, Number(DEV.f1.op ?? 0.35)));
+  const alphaF1 = DEV.f1.efectoTexto === "luz" ? 0 : Math.max(0, Math.min(1, Number(DEV.f1.op ?? 0.35)));
   const resaltadoF1 = `rgba(${rgbF1.r}, ${rgbF1.g}, ${rgbF1.b}, ${alphaF1})`;
   // 11 px totales por lado:
   // conserva los 8 px actuales y extiende 3 px más
@@ -4069,6 +4088,7 @@ function devRenderFase(fase){
     if (!p || !w || !t || !b) return;
 
     const st = DEV.f1;
+    devSincronizarEfectoFase1();
 
     const sc = scalePreviewF1();
     t.innerHTML = buildFase1HTML(st.size, sc);
@@ -4088,7 +4108,7 @@ const outline1 = devGetOutlineColor(1, st.color);
 
 const outlineScale1 = Math.max(0.55, sc * 1.25);
 
-t.style.textShadow = textShadowLegibleFinal(st.color, outlineScale1, outline1);
+t.style.textShadow = devSombrasTexto(1, st.color, outlineScale1, outline1);
 t.style.webkitTextStroke = `${Math.max(0.35, 0.78 * sc).toFixed(2)}px ${outline1}`;
 t.style.paintOrder = "stroke fill";
 applyFase1WrapperLook(w, st, sc);
@@ -4274,7 +4294,7 @@ function devDibujarUnionSuaveFinal(ctx, W, y, fondoFase2){
 // ✅ FASE 1 FINAL: RESALTADO POR RENGLÓN IGUAL AL PREVIEW
 // ============================================================
 function devPrepararResaltadoF1ParaCaptura(nodeF1) {
-  if (!nodeF1) return () => {};
+  if (!nodeF1 || DEV.f1.efectoTexto === "luz") return () => {};
 
   const spans = Array.from(
     nodeF1.querySelectorAll(
@@ -8334,7 +8354,7 @@ function devAplicarEditorTexto(fase, stage, interactivo = false) {
   target.style.webkitTextStroke = `${((fase === 1 ? .78 : .72) * scale).toFixed(2)}px ${bodyOutline}`;
   target.style.paintOrder = "stroke fill";
   if (fase === 1) {
-    target.style.setProperty('--va-rich-highlight-color', devRgba(st.opColor || '#000000', st.op ?? .35));
+    target.style.setProperty('--va-rich-highlight-color', devRgba(st.opColor || '#000000', st.efectoTexto === 'luz' ? 0 : st.op ?? .35));
     target.style.setProperty('--va-rich-highlight-spread', `${11 * scale}px`);
   }
   const opts = {stage, target, state:fase===2 && st._editorAplicado ? st._editorAplicado : st.editor, fontPx:st.size * scale, baseFontSize:st.size, defaultUnderline:st.style.underline,
@@ -8393,6 +8413,6 @@ function devDibujarEditorCanvas(ctx, fase, stageExistente = null) {
       defaultUnderline:st.style.underline,outline,
       outlineShadow: elegido => devSombrasTexto(fase, st.color, 1.25, elegido),
       stroke:fase === 1 ? .78 : .72,
-      highlight:fase === 1 ? devRgba(st.opColor || '#000000',st.op ?? .35) : '',spread:11});
+      highlight:fase === 1 && st.efectoTexto !== 'luz' ? devRgba(st.opColor || '#000000',st.op ?? .35) : '',spread:11});
   } finally { if (!stageExistente) stage.remove(); }
 }
