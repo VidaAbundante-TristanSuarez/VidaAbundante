@@ -3,7 +3,7 @@ import { sombraIluminacionTexto, suavizarUnionFondos, actualizarBotonLuzWrapper 
 import { extraerPaletaFondo, armonizarPaletaFondo, encuadrarFondo, dibujarFotoFondo,
   crearFotoDifuminada, crearManchasSuaves } from "./fondos-armonizados.js?v=20261216-2";
 import { subirArchivoR2, normalizarUrlImagen, urlMiniaturaImagen, vistaArchivadaImagen } from "./carga-imagenes.js?v=20261109-medios-1";
-import {segmentosDevocional, VOZ_VERSICULO_DEVOCIONAL, VOZ_COMENTARIO_NARRACION} from "./narracion-texto.js?v=20261207-1";
+import {segmentosDevocional, segmentosConVozDeComillas, VOZ_VERSICULO_DEVOCIONAL, VOZ_COMENTARIO_NARRACION} from "./narracion-texto.js?v=20261217-1";
 import { actualizarAdorno, activarAdorno, esperarAdorno } from "./adornos-editor.js?v=20261102-notas-compartir-7";
 import { elegirResolucionImagen, dimensionesExportacion, conProgresoExportacion } from "./exportacion-imagen.js?v=20261102-notas-compartir-7";
 import { actualizarCapaTexturas, esperarCapaTexturas, montarControlesTextura, margenesTexturas, cargarTextura, dibujarTexturas,
@@ -3069,6 +3069,7 @@ function buildFase1HTML(versiculoCanvasPx, scale){
   // Abajo (pie)
   const Y_IGL   = 92.48;  // ~10 px visibles más abajo
   const Y_DIR   = 95.98;  // ~10 px visibles más abajo, sin salir del área
+  const pieOffset = 24 * scale; // Un poco menos de aire hasta la reflexión.
 
   // Caja central (versículo + cita) MÁS GRANDE
   const Y_VBOX  = 14.2;
@@ -3133,11 +3134,11 @@ function buildFase1HTML(versiculoCanvasPx, scale){
         </div>
       </div>
 
-      <div style="${base(iglesiaPx,700)} top:${Y_IGL}%;">
+      <div style="${base(iglesiaPx,700)} top:calc(${Y_IGL}% + ${pieOffset}px);">
         ${resaltarF1(esc(p1.iglesia))}
       </div>
 
-      <div style="${base(direPx,700)} top:${Y_DIR}%; transform:translateY(${(3 * scale).toFixed(2)}px);">
+      <div style="${base(direPx,700)} top:calc(${Y_DIR}% + ${pieOffset}px); transform:translateY(${(3 * scale).toFixed(2)}px);">
         ${resaltarF1(esc(p1.direccion))}
       </div>
 
@@ -4796,8 +4797,8 @@ function devCanvasDibujarFase1Texto(ctx){
 
   devDibujarEditorCanvas(ctx, 1);
 
-  dibujarBase(p1.iglesia || "", 92.48, 34, 700);
-  dibujarBase(p1.direccion || "", 95.98, 34, 700, 1, 3);
+  dibujarBase(p1.iglesia || "", 92.48, 34, 700, 1, 24);
+  dibujarBase(p1.direccion || "", 95.98, 34, 700, 1, 27);
 }
 
 
@@ -6095,13 +6096,14 @@ const subirGithub = opts.subirGithub !== false;
         throw new Error("No hay texto para audio.");
       }
 
+      const segmentos = segmentosConVozDeComillas(segmentosDevocional(DEV.p1, DEV.p2));
       const r = await fetch(TTS_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "ttsPredica",
-          texto,
-          segmentos: segmentosDevocional(DEV.p1, DEV.p2),
+          texto: segmentos.map(seg => seg.texto).join("\n\n"),
+          segmentos,
           voiceNameScripture: VOZ_VERSICULO_DEVOCIONAL,
           voiceNameComment: VOZ_COMENTARIO_NARRACION
         })

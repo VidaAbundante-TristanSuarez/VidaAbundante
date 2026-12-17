@@ -1,4 +1,4 @@
-import {conPausasNarracion, VOZ_VERSICULO_DEVOCIONAL, VOZ_COMENTARIO_NARRACION} from "./narracion-texto.js?v=20261207-1";
+import {conPausasNarracion, segmentosConVozDeComillas, VOZ_VERSICULO_DEVOCIONAL, VOZ_COMENTARIO_NARRACION} from "./narracion-texto.js?v=20261217-1";
 // biblia.audio.js
 document.addEventListener("DOMContentLoaded", () => {
   // ✅ Si no existe el modal de audio, no hacemos nada
@@ -544,10 +544,11 @@ async function audioPedirPredicaCompletaTTS({
   voiceNameScripture = AUDIO_VOZ_PRINCIPAL_PREDICA,
   voiceNameComment = AUDIO_VOZ_COMENTARIO_PREDICA
 } = {}) {
+  const voces = segmentosConVozDeComillas(Array.isArray(segmentos) ? segmentos : []);
   const body = {
     action: "ttsPredica",
-    texto: String(texto || "").trim(),
-    segmentos: Array.isArray(segmentos) ? segmentos : [],
+    texto: voces.length ? voces.map(seg => seg.texto).join("\n\n") : String(texto || "").trim(),
+    segmentos: voces,
     voiceNameScripture,
     voiceNameComment
   };
@@ -1138,8 +1139,7 @@ const contexto = audioContextoActual();
   const voiceName = esBibliaSeco
     ? AUDIO_VOZ_BIBLIA
     : esPredicaArpa ? AUDIO_VOZ_PRINCIPAL_PREDICA : (window.__AUDIO_VOICE_NAME || AUDIO_VOZ_DEVOCIONAL);
-  const firmaVoces = esBibliaSeco ? voiceName :
-    `${voiceName}|${AUDIO_VOZ_COMENTARIO_PREDICA}|2`;
+  const firmaVoces = `${voiceName}|${AUDIO_VOZ_COMENTARIO_PREDICA}|comillas-1`;
 
   const cache = window.__audioCacheLocal || {};
 
@@ -1243,12 +1243,14 @@ audioBase64Final =
 
     } else {
       /*
-        Biblia y notas conservan la voz seca directa.
-        Normalmente son textos breves; si superan el límite se
-        dividen como antes.
+        Biblia y notas conservan el audio seco. Sólo los fragmentos
+        entre comillas usan la segunda voz; el límite se aplica a
+        cada fragmento conservando la voz que le corresponde.
       */
-      const partesTexto =
-        audioPartirTextoPorBytes(textoLimpio);
+      const partesTexto = segmentosConVozDeComillas([{tipo:"biblia", texto:textoLimpio}])
+        .flatMap(seg => audioPartirTextoPorBytes(seg.texto).map(texto => ({
+          texto, voiceName:seg.tipo === "comentario" ? AUDIO_VOZ_COMENTARIO_PREDICA : voiceName
+        })));
 
       const audiosPartes = [];
 
@@ -1260,9 +1262,9 @@ audioBase64Final =
 
         const audioParte =
           await audioPedirParteTTS({
-            texto: partesTexto[i],
+            texto: partesTexto[i].texto,
             action: "ttsSeco",
-            voiceName
+            voiceName:partesTexto[i].voiceName
           });
 
         audiosPartes.push(audioParte);
