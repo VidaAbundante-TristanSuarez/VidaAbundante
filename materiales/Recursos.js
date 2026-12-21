@@ -79,7 +79,7 @@ if (!puedeVerRecursos) {
   return;
 }
 
-  const permitidas = ["rh", "talleres", "hermanos", "colectas", "permisos", "ediciones"];
+  const permitidas = ["rh", "talleres", "hermanos", "colectas", "permisos", "ediciones", "cancionero"];
   if (!permitidas.includes(sub)) sub = "ediciones";
 
   // ✅ Permisos solo admin.
@@ -106,6 +106,7 @@ if (!puedeVerRecursos) {
   const colectas = document.getElementById("recursos-colectas");
   const permisos = document.getElementById("recursos-permisos");
   const ediciones = document.getElementById("recursos-ediciones");
+  const cancionero = document.getElementById("recursos-cancionero");
 
   if (rh) rh.style.display = (sub === "rh") ? "block" : "none";
   if (talleres) talleres.style.display = (sub === "talleres") ? "block" : "none";
@@ -113,6 +114,11 @@ if (!puedeVerRecursos) {
   if (colectas) colectas.style.display = (sub === "colectas") ? "block" : "none";
   if (permisos) permisos.style.display = (sub === "permisos") ? "block" : "none";
   if (ediciones) ediciones.style.display = (sub === "ediciones") ? "block" : "none";
+  if (cancionero) cancionero.style.display = (sub === "cancionero") ? "block" : "none";
+  if (sub === "cancionero") {
+    const modulo = await import('./cancionero.js?v=20261221-1');
+    await modulo.mostrarCancionero();
+  }
 
   const wrap = document.getElementById("iglesia-recursos");
   if (wrap) {

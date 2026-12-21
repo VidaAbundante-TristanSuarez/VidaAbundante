@@ -2666,7 +2666,7 @@ function iniciarEscuchaEdiciones() {
 
   escucharPublicaciones(db, "ediciones", (val) => {
 
-    edicionesCache = Object.entries(val).map(([id, item]) => ({
+    edicionesCache = Object.entries(val).filter(([, item]) => !String(item?.tipo || '').startsWith('cancionero')).map(([id, item]) => ({
       id,
       ...(item || {})
     }));
