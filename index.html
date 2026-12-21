@@ -167,7 +167,7 @@
 </script>
 
 <link rel="stylesheet" href="styles.css?v=20261119-visibilidad-1">
-<link rel="stylesheet" href="devocionales.css?v=20261216-3">
+<link rel="stylesheet" href="devocionales.css?v=20261221-1">
 <link rel="stylesheet" href="subidos.css?v=20261124-numeros-versiculos-1">
 <link rel="stylesheet" href="materiales/ediciones.css?v=2">
 <link rel="stylesheet" href="compartidos.css?v=20261109-medios-1">
@@ -536,6 +536,8 @@
 <div id="iglesia-recursos" style="display:none">
 
   <div class="panel-tabs" style="margin-bottom:12px;">
+    <button type="button" onclick="mostrarRecursosSub('ediciones')"><span>Ediciones</span></button>
+    <button type="button" onclick="mostrarRecursosSub('cancionero')"><span>Cancionero</span></button>
     <button type="button" onclick="mostrarRecursosSub('rh')">
       <span>RH</span>
     </button>
@@ -543,10 +545,6 @@
     <button type="button" onclick="mostrarRecursosSub('talleres')">
       <span>Talleres</span>
     </button>
-
-   <button type="button" onclick="mostrarRecursosSub('ediciones')">
-  <span>Ediciones</span>
-</button>
 
     <button type="button" onclick="mostrarRecursosSub('hermanos')">
       <span>Contactos</span>
@@ -580,6 +578,7 @@
 <div id="recursos-ediciones" style="display:none">
   <div id="edicionesApp"></div>
 </div>
+<div id="recursos-cancionero" style="display:none"><div id="cancioneroApp"></div></div>
  
  <div id="recursos-permisos" style="display:none">
     <div id="permisosApp"></div>
@@ -1419,10 +1418,15 @@
 </div>
 
 <dialog id="dev2RecorteDialogo" aria-labelledby="dev2RecorteTitulo">
-  <h3 id="dev2RecorteTitulo">Recortar fondo de fase 2</h3>
-  <p id="dev2RecorteAyuda">Mové el marco sobre la imagen y ajustá el tamaño del recorte.</p>
+  <h3 id="dev2RecorteTitulo">Recortar o girar fondo de fase 2</h3>
+  <p id="dev2RecorteAyuda">Girá la imagen y mové el marco para elegir el encuadre.</p>
+  <div class="dev2-recorte-giros">
+    <button type="button" id="dev2GirarIzquierda"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Girar</button>
+    <output id="dev2RecorteGiro" aria-live="polite">0°</output>
+    <button type="button" id="dev2GirarDerecha">Girar <i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
+  </div>
   <div id="dev2RecorteImagen" class="dev2-recorte-imagen">
-    <img id="dev2RecorteFoto" alt="Fondo elegido en la fase 1" draggable="false">
+    <canvas id="dev2RecorteFoto" aria-label="Fondo de fase 2 con el giro elegido"></canvas>
     <button type="button" id="dev2RecorteMarco" aria-label="Mover el marco del recorte"
             aria-describedby="dev2RecorteAyuda"></button>
   </div>
@@ -1838,14 +1842,15 @@
   }
 }
 </script>
-<script type="module" src="./biblia.js?v=20261216-5"></script>
+<script type="module" src="./biblia.js?v=20261221-1"></script>
 <script type="module" src="biblia.audio.js?v=20261217-1"></script>
 <script type="module" src="biblia.tts.js?v=20260714-tts-arpa-web-priority-3"></script>
-<script type="module" src="devocionales.js?v=20261217-1"></script>
+<script type="module" src="devocionales.js?v=20261221-1"></script>
 <script type="module" src="Subidos.js?v=20261124-numeros-versiculos-1"></script>
 <script type="module" src="ABC/abc.js?v=20260705-abc-sticky-9"></script>
-<script type="module" src="materiales/Recursos.js?v=20261109-medios-1"></script>
-<script type="module" src="materiales/Ediciones.js?v=20261124-stickers-1"></script>
+<script type="module" src="materiales/Recursos.js?v=20261221-1"></script>
+<script type="module" src="materiales/Ediciones.js?v=20261221-1"></script>
+<script type="module" src="materiales/cancionero.js?v=20261221-1"></script>
 <script type="module" src="./Compartidos.js?v=20261119-visibilidad-1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@simonwep/pickr/dist/pickr.min.js"></script> 
 

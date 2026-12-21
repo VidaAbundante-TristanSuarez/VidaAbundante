@@ -1801,7 +1801,7 @@ body.oscuro .devIndexBarBottom{
   cursor:crosshair;
 }
 
-.dev2-recorte-imagen img{
+.dev2-recorte-imagen :is(img,canvas){
   display:block;
   width:auto;
   height:auto;
@@ -1809,6 +1809,10 @@ body.oscuro .devIndexBarBottom{
   max-height:min(52vh, 440px);
   user-select:none;
 }
+
+.dev2-recorte-giros{display:flex;align-items:center;justify-content:center;gap:12px;margin:6px 0 12px;}
+.dev2-recorte-giros button{display:inline-flex;align-items:center;gap:8px;border:1px solid #b4d1e6;border-radius:999px;padding:9px 15px;background:#eaf6ff;color:#173b5c;font:600 14px Arial,sans-serif;cursor:pointer;}
+.dev2-recorte-giros output{min-width:42px;font:600 14px Arial,sans-serif;}
 
 #dev2RecorteMarco{
   position:absolute;

@@ -1,7 +1,7 @@
 import { efectosPaleta, cuartoColorPaleta, colorPaleta, fondoPaletaCSS, dibujarFondoPaleta } from "./fondos-paleta.js?v=20261207-1";
 import { sombraIluminacionTexto, suavizarUnionFondos, actualizarBotonLuzWrapper } from "./efectos-devocional.js?v=20261216-5";
-import { extraerPaletaFondo, armonizarPaletaFondo, encuadrarFondo, dibujarFotoFondo,
-  crearFotoDifuminada, crearManchasSuaves } from "./fondos-armonizados.js?v=20261216-2";
+import { extraerPaletaFondo, armonizarPaletaFondo, encuadrarFondo, dibujarFotoFondo, girarFondo,
+  crearFotoDifuminada, crearManchasSuaves } from "./fondos-armonizados.js?v=20261221-1";
 import { subirArchivoR2, normalizarUrlImagen, urlMiniaturaImagen, vistaArchivadaImagen } from "./carga-imagenes.js?v=20261109-medios-1";
 import {segmentosDevocional, segmentosConVozDeComillas, VOZ_VERSICULO_DEVOCIONAL, VOZ_COMENTARIO_NARRACION} from "./narracion-texto.js?v=20261217-1";
 import { actualizarAdorno, activarAdorno, esperarAdorno } from "./adornos-editor.js?v=20261102-notas-compartir-7";
@@ -3445,20 +3445,28 @@ function dev2RecorteActual(){
   return recorte && recorte.origen === devFondoParaCuentagotas() ? recorte.rectangulo : null;
 }
 
+function dev2GiroActual(){
+  const recorte = DEV.f2.recorteFondo;
+  return recorte?.origen === devFondoParaCuentagotas() ? Number(recorte.giro || 0) : 0;
+}
+
 function dev2FotoElegida(){
   if (!dev2FondoOriginal || dev2FondoOriginal.origen !== devFondoParaCuentagotas()) return null;
   const recorte = dev2RecorteActual();
-  if (DEV.f2.gradienteForma !== "suavizado" && !recorte) return null;
-  return {imagen: dev2FondoOriginal.imagen, recorte};
+  const giro = dev2GiroActual();
+  if (DEV.f2.gradienteForma !== "suavizado" && !recorte && !giro) return null;
+  return {imagen: girarFondo(dev2FondoOriginal.imagen, giro), recorte, giro};
 }
 
 function dev2ActualizarPaletaFoto(){
   const st = DEV.f2, fuente = dev2FondoOriginal;
   if (st.paletaManual || !fuente || fuente.origen !== devFondoParaCuentagotas()) return;
   const recorte = dev2RecorteActual();
-  if (!fuente.paleta || fuente.recortePaleta !== recorte) {
-    fuente.paleta = extraerPaletaFondo(fuente.imagen, recorte).colores;
+  const giro = dev2GiroActual();
+  if (!fuente.paleta || fuente.recortePaleta !== recorte || fuente.giroPaleta !== giro) {
+    fuente.paleta = extraerPaletaFondo(girarFondo(fuente.imagen, giro), recorte).colores;
     fuente.recortePaleta = recorte;
+    fuente.giroPaleta = giro;
     fuente.colorTexto = null;
   }
   if (fuente.colorTexto === st.color) return;
@@ -3549,7 +3557,7 @@ function dev2AplicarFondoBase(el, st){
     canvas.hidden = !foto;
     if (foto) {
       canvas.style.opacity = soloFoto ? "1" : String(DEV2_OPACIDAD_FOTO_CON_EFECTO);
-      const clave = [foto.imagen.src, foto.recorte, st.gradienteForma, st.difuminacion, st.fondoColor];
+      const clave = [dev2FondoOriginal?.origen, foto.giro, foto.recorte, st.gradienteForma, st.difuminacion, st.fondoColor];
       const sello = JSON.stringify(clave);
       if (canvas.dataset.fondo !== sello) {
         canvas.width = 540;
@@ -3685,8 +3693,8 @@ function dev2SincronizarSelectorFondo(){
   const boton = $("dev2BtnRecorteFondo");
   boton.disabled = !origen || dev2FondoOriginal?.origen !== origen;
   difuminacion.disabled = boton.disabled;
-  boton.classList.toggle("activo", !!recorte);
-  boton.title = recorte ? "Editar recorte de fase 2" : "Recortar fondo de fase 2";
+  boton.classList.toggle("activo", !!recorte || !!dev2GiroActual());
+  boton.title = "Recortar o girar fondo de fase 2";
   boton.setAttribute("aria-label", boton.title);
 
   const estado = $("dev2EstadoFotoFondo");
@@ -3762,6 +3770,28 @@ function dev2EnlazarRecorteFondo(){
   let edicion = null, arrastre = null;
   const limitar = (valor, lado) => Math.max(0, Math.min(1 - lado, valor));
 
+  function dibujarFoto(){
+    const original = girarFondo(dev2FondoOriginal.imagen, edicion.giro);
+    const w = original.naturalWidth || original.width, h = original.naturalHeight || original.height;
+    const factor = Math.min(1, 960 / Math.max(w, h));
+    foto.width = Math.max(1, Math.round(w * factor)); foto.height = Math.max(1, Math.round(h * factor));
+    foto.getContext('2d').drawImage(original, 0, 0, foto.width, foto.height);
+    $("dev2RecorteGiro").textContent = (edicion.giro * 90) + '°';
+    return original;
+  }
+
+  function girar(sentido){
+    if (!edicion) return;
+    const r = edicion.rectangulo, factor = Number(tamano.value) / 100;
+    const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    edicion.giro = (edicion.giro + sentido + 4) % 4;
+    edicion.limite = encuadrarFondo(dibujarFoto(), 9 / 7);
+    r.w = edicion.limite.w * factor; r.h = edicion.limite.h * factor;
+    mover((sentido > 0 ? 1 - cy : cy) - r.w / 2, (sentido > 0 ? cx : 1 - cx) - r.h / 2);
+  }
+  $("dev2GirarIzquierda").addEventListener('click', () => girar(-1));
+  $("dev2GirarDerecha").addEventListener('click', () => girar(1));
+
   function mover(x, y){
     const r = edicion.rectangulo;
     r.x = limitar(x, r.w);
@@ -3775,18 +3805,19 @@ function dev2EnlazarRecorteFondo(){
   $("dev2BtnRecorteFondo").addEventListener("click", () => {
     const fuente = dev2FondoOriginal;
     if (!fuente || fuente.origen !== devFondoParaCuentagotas() || dialogo.open) return;
-    const limite = encuadrarFondo(fuente.imagen, 9 / 7);
+    const giro = dev2GiroActual();
+    const limite = encuadrarFondo(girarFondo(fuente.imagen, giro), 9 / 7);
     const previo = dev2RecorteActual();
-    edicion = {origen: fuente.origen, limite, rectangulo: {...(previo || limite)}};
+    edicion = {origen: fuente.origen, giro, limite, rectangulo: {...(previo || limite)}};
     const r = edicion.rectangulo;
     tamano.value = Math.round(r.w / limite.w * 100);
-    foto.src = fuente.imagen.src;
+    dibujarFoto();
     mover(r.x, r.y);
     dialogo.showModal();
   });
   dialogo.addEventListener("close", () => {
     edicion = arrastre = null;
-    foto.removeAttribute("src");
+    foto.width = foto.height = 0;
   });
 
   tamano.addEventListener("input", () => {
@@ -3827,7 +3858,8 @@ function dev2EnlazarRecorteFondo(){
 
   function aplicar(conRecorte){
     if (!edicion || edicion.origen !== devFondoParaCuentagotas()) return;
-    DEV.f2.recorteFondo = conRecorte ? {origen: edicion.origen, rectangulo: {...edicion.rectangulo}} : null;
+    DEV.f2.recorteFondo = {origen: edicion.origen, giro: edicion.giro,
+      rectangulo: conRecorte ? {...edicion.rectangulo} : null};
     dialogo.close();
     dev2SincronizarSelectorFondo();
     devInvalidarPNGFinal();

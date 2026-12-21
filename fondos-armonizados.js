@@ -62,6 +62,21 @@ export function encuadrarFondo(imagen, proporcion) {
   return {x: (1 - w) / 2, y: (1 - h) / 2, w, h};
 }
 
+const girosFondo = new WeakMap();
+export function girarFondo(imagen, giros = 0, crear = crearCanvas) {
+  const giro = ((Math.round(Number(giros) || 0) % 4) + 4) % 4;
+  if (!giro) return imagen;
+  const previo = girosFondo.get(imagen);
+  if (previo?.giro === giro) return previo.canvas;
+  const w = imagen.naturalWidth || imagen.width, h = imagen.naturalHeight || imagen.height;
+  const {canvas, ctx} = lienzo(giro % 2 ? h : w, giro % 2 ? w : h, crear);
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.rotate(giro * Math.PI / 2);
+  ctx.drawImage(imagen, -w / 2, -h / 2);
+  girosFondo.set(imagen, {giro, canvas});
+  return canvas;
+}
+
 export function dibujarFotoFondo(ctx, imagen, w, h, recorte = null) {
   const iw = imagen.naturalWidth || imagen.width, ih = imagen.naturalHeight || imagen.height;
   const r = recorte || encuadrarFondo(imagen, w / h);

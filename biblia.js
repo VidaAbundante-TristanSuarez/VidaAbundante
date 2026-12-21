@@ -29,7 +29,8 @@ import {
   onValue,
   get,
   push,
-  runTransaction
+  runTransaction,
+  onDisconnect
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
 // ================= FIREBASE CONFIG =================
@@ -840,7 +841,7 @@ const db = getDatabase(app);
 
 window.__FB = { db, auth };
 window.__AUTH = auth;
-window.__FB_API = { ref, set, remove, onValue, get, push, runTransaction };
+window.__FB_API = { ref, set, remove, onValue, get, push, runTransaction, onDisconnect };
 
 // ================= ✅ COMPARTIR: CANCELACIÓN NORMAL =================
 // Android / Chrome puede devolver "Share canceled" al cerrar el compartir.
@@ -2773,6 +2774,7 @@ if (typeof panelImgRenderAddBoton === "function") {
 try {
   aplicarUIAccionesPorModo?.();
 } catch(e) {}
+window.dispatchEvent(new Event('va-permisos-actualizados'));
 };
 
 // ================= AUTH =====================================
@@ -3566,6 +3568,28 @@ function cargarDatosBiblia() {
   return bibliaCarga;
 }
 window.vaCargarDatosBiblia = cargarDatosBiblia;
+
+// Adaptador de lectura: el proyector reutiliza las Biblias ya cargadas y
+// no modifica los selectores, la selección ni la versión de lectura.
+window.vaDatosBibliaProyeccion = async (opciones = {}) => {
+  if (!await cargarDatosBiblia()) throw new Error("No se pudieron cargar los textos bíblicos.");
+  const capitulos = new Map();
+  for (const v of bibliaDataRV) capitulos.set(v.Libro, Math.max(capitulos.get(v.Libro) || 0, Number(v.Capitulo)));
+  const libros = [...capitulos].map(([nombre, cantidad]) => ({nombre, capitulos:cantidad}));
+  const solicitado = opciones.libro || libroSel.value;
+  const libro = libros.find(l => normalizarLibroDeCita(l.nombre) === normalizarLibroDeCita(solicitado))?.nombre;
+  const capitulo = Number(opciones.capitulo || capSel.value || 1);
+  if (!libro || !Number.isInteger(capitulo) || capitulo < 1 || capitulo > capitulos.get(libro)) throw new Error("Revisá el libro y el capítulo.");
+  const versiones = [bibliaDataRV, bibliaDataNTV].map((datos, i) => new Map(datos.filter(v => v.Libro === libro && Number(v.Capitulo) === capitulo).map(v => [Number(v.Versiculo), String(v[i === 0 ? 'RV1960' : 'NTV'] || "")])));
+  const numeros = [...new Set([...versiones[0].keys(), ...versiones[1].keys()])].sort((a,b) => a-b);
+  const filas = numeros.map(numero => ({numero, RV1960:versiones[0].get(numero) || "", NTV:versiones[1].get(numero) || ""}));
+  const elegidos = (modoImagen ? getItemsImagenEnOrden() : [])
+    .filter(v => v.Libro === libro && v.Capitulo === capitulo).map(v => v.Versiculo);
+  const actual = String(window.vaBibliaVersiculoElegido || '').split('_');
+  const inicio = elegidos[0] || (actual[0] === libro && Number(actual[1]) === capitulo ? Number(actual[2]) : numeros[0]);
+  return {libros, libro, capitulo, filas, seleccion:elegidos, inicio,
+    version:lecturaDobleBiblia ? "ambas" : versionActual};
+};
 
 // =======
 
