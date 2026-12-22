@@ -1,3 +1,4 @@
+import {urlMedioR2} from '../medios-reproduccion.js?v=20261222-9';
 import {audienciaPublicacion, campoVisibilidad, escucharPublicaciones, leerPublicaciones, nivelPublicacion, puedeVerPublicacion, verificarAccesoPublicacion, visibilidadEnLote} from "../visibilidad-publicaciones.js";
 import { cargarMiniaturaImagen, crearMiniaturaImagen, guardarMiniaturaLocal, subirArchivoR2, urlMiniaturaImagen } from "../carga-imagenes.js?v=20261109-medios-1";
 import {crearDialogoEditor} from "../imagen-editor.js?v=20261111-editores-1";
@@ -5366,14 +5367,14 @@ window.abrirPresentacionEdicion = async (id, desdePagina = 0) => {
                 ${p.audioEsUrl ? `
                   <div class="ed-audio-box es">
                     <div class="ed-audio-label">Español</div>
-                    <audio controls preload="metadata" src="${edEscape(p.audioEsUrl)}"></audio>
+                    <audio controls preload="none" src="${edEscape(urlMedioR2(p.audioEsUrl))}"></audio>
                   </div>
                 ` : ``}
 
                 ${p.audioEnUrl ? `
                   <div class="ed-audio-box en">
                     <div class="ed-audio-label">English</div>
-                    <audio controls preload="metadata" src="${edEscape(p.audioEnUrl)}"></audio>
+                    <audio controls preload="none" src="${edEscape(urlMedioR2(p.audioEnUrl))}"></audio>
                   </div>
                 ` : ``}
               </div>

@@ -15,6 +15,11 @@ export function videosPixabay(datos){
 }
 function cacheLeer(clave){try{const entradas=JSON.parse(localStorage.getItem(CACHE)||'[]');return entradas.find(e=>e.clave===clave&&Date.now()-e.fecha<DIA)?.datos||null;}catch{return null;}}
 function cacheGuardar(clave,datos){try{let entradas=JSON.parse(localStorage.getItem(CACHE)||'[]');entradas=entradas.filter(e=>e.clave!==clave&&Date.now()-e.fecha<DIA);entradas.push({clave,fecha:Date.now(),datos});localStorage.setItem(CACHE,JSON.stringify(entradas.slice(-16)));}catch{}}
+export async function consultarPixabay(worker,{q='nature',lang='en',page=1,signal}={}){
+  const clave=worker+'|'+lang+'|'+q+'|'+page;let datos=cacheLeer(clave);
+  if(!datos){const r=await fetch(worker,{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({action:'pixabayVideos',q,lang,page})});datos=await r.json().catch(()=>({}));if(!r.ok||datos.ok!==true)throw Error(/payload no reconocido/i.test(datos.error||'')?'Falta publicar la actualización del Worker para activar Pixabay.':datos.error||'No pude consultar Pixabay.');cacheGuardar(clave,datos);}
+  return datos;
+}
 function registroVideo(item){
   return {id:String(item.id),titulo:String(item.titulo||'Paisaje natural'),autor:String(item.autor||'Pixabay'),pagina:String(item.pagina||'').startsWith('https://pixabay.com/')?String(item.pagina):'https://pixabay.com/videos/',duracion:Number(item.duracion)||0,url:urlCDN(item.url),previa:urlCDN(item.previa)||urlCDN(item.url),ancho:Number(item.ancho)||0,alto:Number(item.alto)||0,fecha:Date.now()};
 }
