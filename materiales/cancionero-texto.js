@@ -1,7 +1,7 @@
 // Lectura de letras y separaciones. Los originales nunca se modifican.
 const limpio=v=>String(v||'').replace(/\r\n?/g,'\n').replace(/\u0000/g,'').trim();
 const normal=v=>limpio(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ');
-const SECCION='(?:introduccion|intro|estrofa|verso|coro|estribillo|pre[ -]?coro|puente|adoracion|oracion|clamor|cierre|final|interludio)';
+const SECCION='(?:introduccion|intro|estrofa|verso|coro|estribillo|pre[ -]?coro|puente|adoracion|oracion|clamor|cierre|final|interludio|transicion|repeticion|comentario|comentarios)';
 export function encabezadoCancion(linea){
   const entre=/^\s*\[([^\]]+)\]\s*$/.exec(linea);if(entre)return entre[1].trim();
   const t=normal(linea).replace(/[.:;·–—_-]+/g,' ').replace(/\s+/g,' ').trim();
@@ -74,3 +74,14 @@ export function letraSinCabecera(c){
   return limpio(lineas.join('\n'));
 }
 export function cancionParaLeer(c){return {...c,titulo:tituloVisible(c),letra:letraSinCabecera(c),tituloSeparado:true};}
+export function textoDesdePDFMarcado(items,{principal=tamanoPrincipal(items)}={}){
+  const fuente=items.map(item=>{const alto=Math.abs(item.height||item.transform?.[3]||12),comentario=alto<principal*.79&&!encabezadoCancion(item.str);return {...item,str:comentario&&item.str?.trim()?'⟦comentario⟧'+item.str+'⟦/comentario⟧':item.str};});
+  return textoDesdePDF(fuente,{sinComentarios:false});
+}
+export function textoDesdeOCRMarcado(datos){
+  if(!Array.isArray(datos.palabras)||!datos.palabras.length)return limpio(datos.text);
+  const palabras=datos.palabras.filter(p=>p.texto),altos=palabras.map(p=>Number(p.alto)||12).sort((a,b)=>a-b),base=altos[Math.floor(altos.length*.7)]||12,filas=[];
+  for(const p of palabras){const y=(Number(p.y)||0)+(Number(p.alto)||12);let f=filas.find(f=>Math.abs(f.y-y)<base*.4);if(!f){f={y,items:[]};filas.push(f);}f.items.push(p);}
+  const items=filas.map(f=>{const hs=f.items.map(p=>Number(p.alto)||12).sort((a,b)=>a-b),alto=hs[Math.floor((hs.length-1)*.8)]||12,completa=f.items.sort((a,b)=>a.x-b.x).map(p=>p.texto).join(' '),encabezado=encabezadoCancion(completa);return {str:encabezado?completa:f.items.map(p=>Number(p.alto)<alto*.60&&/[\p{L}\p{N}]/u.test(p.texto)?'⟦comentario⟧'+p.texto+'⟦/comentario⟧':p.texto).join(' '),height:alto,transform:[1,0,0,alto,0,-f.y]};});
+  return textoDesdePDFMarcado(items);
+}
