@@ -5,10 +5,9 @@ import {
   ref,
   set,
   remove,
-  onValue,
-  get,
   push
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+import {onValue, get} from "../firebase-lecturas.js?v=20261222-11";
 
 // ================= RECURSOS - MÓDULO =================
 
@@ -116,7 +115,7 @@ if (!puedeVerRecursos) {
   if (ediciones) ediciones.style.display = (sub === "ediciones") ? "block" : "none";
   if (cancionero) cancionero.style.display = (sub === "cancionero") ? "block" : "none";
   if (sub === "cancionero") {
-    const modulo = await import('./cancionero.js?v=20261222-10');
+    const modulo = await import('./cancionero.js?v=20261222-11');
     await modulo.mostrarCancionero();
   }
 

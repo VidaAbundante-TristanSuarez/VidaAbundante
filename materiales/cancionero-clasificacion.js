@@ -89,7 +89,7 @@ export function cancionClasificada(c,catalogos=catalogosCancionero()){
 }
 export function repartirBloques(bloques,cantidad=3,peso=b=>b.texto.length+80){
   const columnas=Array.from({length:cantidad},()=>[]),total=bloques.reduce((s,b)=>s+Math.max(1,peso(b)),0);let col=0,carga=0;
-  bloques.forEach((b,i)=>{const p=Math.max(1,peso(b)),objetivo=total/cantidad;if(col<cantidad-1&&columnas[col].length&&carga+p/2>objetivo&&(bloques.length-i)>=cantidad-col-1){col++;carga=0;}columnas[col].push(b);carga+=p;});return columnas;
+  bloques.forEach((b,i)=>{const p=Math.max(1,peso(b)),objetivo=total/cantidad;if(col<cantidad-1&&columnas[col].length&&((bloques.length-i)===cantidad-col-1||carga+p/2>objetivo&&(bloques.length-i)>cantidad-col-1)){col++;carga=0;}columnas[col].push(b);carga+=p;});return columnas;
 }
 export function unirModelos(modelos){
   let texto='',rangos=[];modelos.forEach((m,i)=>{if(!m?.texto)return;if(texto)texto+='\n\n';const offset=texto.length;texto+=m.texto;rangos.push(...m.rangos.map(r=>({...r,inicio:r.inicio+offset,fin:r.fin+offset,id:i+'_'+r.id,grupo:i+'_'+r.grupo})));});return {version:1,texto,rangos};

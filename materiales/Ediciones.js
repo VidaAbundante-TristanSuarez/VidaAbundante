@@ -1,5 +1,5 @@
 import {urlMedioR2} from '../medios-reproduccion.js?v=20261222-9';
-import {audienciaPublicacion, campoVisibilidad, escucharPublicaciones, leerPublicaciones, nivelPublicacion, puedeVerPublicacion, verificarAccesoPublicacion, visibilidadEnLote} from "../visibilidad-publicaciones.js";
+import {audienciaPublicacion, campoVisibilidad, escucharPublicaciones, leerPublicaciones, nivelPublicacion, puedeVerPublicacion, verificarAccesoPublicacion, visibilidadEnLote} from "../visibilidad-publicaciones.js?v=20261222-11";
 import { cargarMiniaturaImagen, crearMiniaturaImagen, guardarMiniaturaLocal, subirArchivoR2, urlMiniaturaImagen } from "../carga-imagenes.js?v=20261109-medios-1";
 import {crearDialogoEditor} from "../imagen-editor.js?v=20261111-editores-1";
 import {
@@ -17,11 +17,10 @@ import {
   set,
   update,
   remove,
-  onValue,
-  get,
   push,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+import {onValue, get} from "../firebase-lecturas.js?v=20261222-11";
 
 /* ================= EDICIONES - MÓDULO =================
    - Recursos > Ediciones administra.
