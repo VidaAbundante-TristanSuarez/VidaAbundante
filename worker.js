@@ -26,9 +26,9 @@ function headersCors(request) {
   return {
     "Access-Control-Allow-Origin": allowOrigin,
     "Vary": "Origin",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
-    "Access-Control-Expose-Headers": "Content-Type, Content-Length, Content-Disposition",
+    "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, Range, If-Range",
+    "Access-Control-Expose-Headers": "Content-Type, Content-Length, Content-Disposition, Accept-Ranges, Content-Range, ETag",
     "Access-Control-Max-Age": "86400"
   };
 }
@@ -204,7 +204,12 @@ async function manejarOCRGoogleVision(payload, env, cors) {
 
   return responderJson({
     ok: true,
-    text: String(text || "").trim()
+    text: String(text || "").trim(),
+    palabras: (respuesta.textAnnotations || []).slice(1).map(palabra => {
+      const puntos = palabra.boundingPoly?.vertices || [];
+      const xs = puntos.map(p => Number(p.x) || 0), ys = puntos.map(p => Number(p.y) || 0);
+      return {texto:palabra.description || "",x:Math.min(...xs),y:Math.min(...ys),ancho:Math.max(...xs)-Math.min(...xs),alto:Math.max(...ys)-Math.min(...ys)};
+    }).filter(p => p.texto && Number.isFinite(p.alto) && p.alto > 0)
   }, 200, cors);
 }
 
@@ -735,7 +740,24 @@ async function manejarDescargaProxy(request, env, cors) {
     }, 500, cors);
   }
 
-  const obj = await env.VIDA_ABUNDANTE_R2.get(key);
+  let obj;
+  const esHead = request.method === 'HEAD';
+  const conRango = !esHead && request.headers.has('Range');
+  let usarRango = conRango;
+  if (conRango && request.headers.has('If-Range')) {
+    const meta = await env.VIDA_ABUNDANTE_R2.head(key);
+    usarRango = !!meta && request.headers.get('If-Range') === meta.httpEtag;
+  }
+  try {
+    obj = esHead ? await env.VIDA_ABUNDANTE_R2.head(key)
+      : await env.VIDA_ABUNDANTE_R2.get(key, usarRango ? {range:request.headers} : undefined);
+  } catch (error) {
+    if (usarRango && /\(10039\)/.test(String(error.message))) {
+      const meta = await env.VIDA_ABUNDANTE_R2.head(key);
+      return new Response(null, {status:416, headers:{...cors, 'Accept-Ranges':'bytes', 'Content-Range':'bytes */'+(meta?.size || 0)}});
+    }
+    throw error;
+  }
 
   if (!obj) {
     return responderJson({
@@ -757,12 +779,16 @@ async function manejarDescargaProxy(request, env, cors) {
     `${descargar ? "attachment" : "inline"}; filename="${nombre}"`
   );
 
-  if (obj.size) {
-    headers.set("Content-Length", String(obj.size));
-  }
+  headers.set('Accept-Ranges', 'bytes');
+  if (obj.httpEtag) headers.set('ETag', obj.httpEtag);
+  const rango = usarRango && obj.range && Number.isFinite(obj.range.offset) && Number.isFinite(obj.range.length) ? obj.range : null;
+  if (rango) {
+    headers.set('Content-Range', `bytes ${rango.offset}-${rango.offset+rango.length-1}/${obj.size}`);
+    headers.set('Content-Length', String(rango.length));
+  } else if (Number.isFinite(obj.size)) headers.set('Content-Length', String(obj.size));
 
-  return new Response(obj.body, {
-    status: 200,
+  return new Response(esHead ? null : obj.body, {
+    status: rango ? 206 : 200,
     headers
   });
 }
@@ -1093,6 +1119,48 @@ async function manejarPedidoOracion(payload, env, cors) {
 }
 
 /* =========================
+   PIXABAY: VIDEOS DE PAISAJES
+   La clave es un Secret de Cloudflare. No se entrega al cliente.
+========================= */
+async function manejarVideosPixabay(payload, env, cors, request) {
+  const apiKey = String(env.PIXABAY_API_KEY || "").trim();
+  if (!apiKey) {
+    return responderJson({ok:false,error:"Falta el secret PIXABAY_API_KEY en este Worker."}, 503, cors);
+  }
+  const q = String(payload.q || "nature").trim().slice(0, 100);
+  const pagina = Math.max(1, Math.min(84, Math.trunc(Number(payload.page) || 1)));
+  const parametros = new URLSearchParams({q,lang:payload.lang === "en" ? "en" : "es",page:String(pagina),per_page:"6",video_type:"film",category:"nature",editors_choice:"true",min_width:"1920",min_height:"1080",safesearch:"true",order:"popular"});
+  const urlCache = new URL(request.url);
+  urlCache.pathname = "/__cache/pixabay/videos-v2";
+  urlCache.search = parametros.toString();
+  const claveCache = new Request(urlCache.href, {method:"GET"});
+  const cache = caches.default;
+  const previa = await cache.match(claveCache);
+  if (previa) return responderJson(await previa.json(), 200, cors);
+  // Las búsquedas se conservan 24 horas, como exige la API de Pixabay.
+  parametros.set("key", apiKey);
+  let respuesta;
+  try {
+    respuesta = await fetch("https://pixabay.com/api/videos/?" + parametros.toString());
+  } catch {
+    return responderJson({ok:false,error:"No pude conectar con Pixabay. Intentá nuevamente más tarde."}, 502, cors);
+  }
+  if (!respuesta.ok) {
+    const error = respuesta.status === 429
+      ? "Pixabay alcanzó su límite temporal de consultas. Esperá un minuto y volvé a intentar."
+      : respuesta.status === 400 || respuesta.status === 401
+        ? "Pixabay no aceptó la configuración. Revisá el secret PIXABAY_API_KEY en Cloudflare."
+        : "Pixabay no pudo completar la búsqueda. Intentá nuevamente más tarde.";
+    return responderJson({ok:false,error}, respuesta.status === 429 ? 429 : 502, cors);
+  }
+  const datos = await respuesta.json();
+  if (!Array.isArray(datos.hits)) return responderJson({ok:false,error:"Pixabay devolvió una respuesta incompleta."}, 502, cors);
+  const resultado = {ok:true,total:Number(datos.total)||0,totalHits:Math.min(500,Number(datos.totalHits)||0),hits:datos.hits,page:pagina};
+  await cache.put(claveCache, responderJson(resultado, 200, {"Cache-Control":"public, max-age=86400"}));
+  return responderJson(resultado, 200, cors);
+}
+
+/* =========================
    ROUTER PRINCIPAL
 ========================= */
 
@@ -1109,7 +1177,7 @@ export default {
 
     try {
       // ✅ GET = descargar/proxy desde R2
-      if (request.method === "GET") {
+      if (request.method === "GET" || request.method === "HEAD") {
         return await manejarDescargaProxy(request, env, cors);
       }
 
@@ -1128,6 +1196,10 @@ export default {
       }
 
       const payload = await request.json().catch(() => ({}));
+
+      if (payload.action === "pixabayVideos") {
+        return await manejarVideosPixabay(payload, env, cors, request);
+      }
 
       // ✅ OCR Google Vision por Worker
       if (payload.action === "ocr" || payload.imageBase64) {

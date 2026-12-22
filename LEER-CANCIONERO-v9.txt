@@ -1,0 +1,112 @@
+VIDA ABUNDANTE · CANCIONERO v9
+Actualización sobre v8. Incluye únicamente archivos nuevos o modificados.
+
+APLICAR LA ACTUALIZACIÓN
+
+1. En GitHub, reemplazá o agregá los archivos del ZIP en las mismas ubicaciones.
+   Conservá los archivos que no están en este ZIP. No hace falta volver a subir
+   fondos, PDF, imágenes ni canciones. firebase-config.js es un archivo nuevo;
+   contiene la misma configuración pública del proyecto que ya usaba Biblia.
+
+2. En Cloudflare > Worker subir-imagen-r2, reemplazá el código por worker.js y
+   publicalo. Conservá los Secrets y bindings actuales. La actualización permite
+   distinguir tamaños de letra en PNG y reproducir audios/videos de R2 mediante
+   el proxy existente, con soporte de rangos para avanzar o retroceder el audio.
+
+3. En Firebase > Realtime Database > Reglas, reemplazá TODO el contenido por
+   Reglas-Firebase-Completas-Cancionero-v9.txt y publicá.
+   Este archivo es completo: conserva todos los demás nodos de las reglas v7.
+   Solo actualiza proyeccionSesiones para admitir administradores y los botones
+   Anterior/Siguiente del teléfono. No hay que pegar fragmentos ni armar JSON.
+
+4. Recargá Vida Abundante. Estos archivos y reglas no fueron publicados desde
+   el chat: se aplican al reemplazarlos en tu proyecto y publicar los cambios.
+
+MESA DE PROYECCIÓN
+
+Cancionero y Biblia están a la izquierda del mismo buscador. En Biblia podés
+pegar una cita o elegir el libro; a la izquierda aparecen sus capítulos con
+el primer renglón y a la derecha los versículos, con números más pequeños.
+RV1960, NTV o ambas conservan la cita arriba y la versión abajo de la salida.
+
+La vista previa no tiene scroll. Abajo tiene la galería horizontal; + y filtros
+quedan fijos fuera del desplazamiento. Los filtros reúnen las categorías de
+imágenes y las opciones/búsqueda de videos. Se reutilizan Paisajes, Acuarelas y
+Tarjetas. Los favoritos y descartados personales de Pixabay se conservan.
+
+La barra de acciones va al pie, en un renglón. Mantiene los tamaños habituales;
+solo compacta el espacio si hace falta. En ventanas estrechas puede deslizarse
+horizontalmente. No aparecen «Elegí un bloque» ni los mensajes de página de
+Pixabay debajo de la vista previa. Los controles de colores son círculos
+rellenos y abren la paleta existente o el cuentagotas del fondo de imagen.
+Wrapper e iluminación comparten sus controles de color y opacidad.
+
+Los párrafos largos se dividen en fragmentos dentro del mismo bloque a la
+derecha. Cada fragmento se toca ahí y las flechas recorren ese mismo orden.
+No hay botones «Parte 1/Parte 2» debajo de la vista previa.
+
+TELÉFONO POR QR
+
+Proyectar abre la salida grande de la PC y, aparte, el QR. Podés cerrar el QR
+y seguir trabajando solo en la PC. «Ver QR» permite volver a abrirlo.
+Al escanearlo se abre una pantalla dedicada con letra grande y únicamente
+Anterior/Siguiente abajo. Los demás controles permanecen en la PC.
+
+Administradores y colaboradores pueden vincular el teléfono. Si el navegador
+no tiene sesión, pide ingresar una vez con la cuenta que usa la PC. Un usuario
+común no tiene acceso al control. El administrador también puede acceder a
+una sesión vinculada de otra cuenta. Al cerrar la salida o desconectar la PC,
+el teléfono muestra que la proyección terminó o que está sin conexión.
+Se necesita conexión a Internet para vincular y enviar los pasos.
+
+CANCIONES YA IMPORTADAS
+
+Los títulos se muestran separados de las estrofas. El nombre del archivo no
+se agrega a los textos descargados. El comienzo del listado evita repetir
+el título. Para recuperar la distinción por tamaño de letra de los comentarios
+que ya quedaron mezclados en una importación anterior:
+
+- Originales > Corregir letras desde originales prepara una propuesta por
+  canción. Revisás las letras, desmarcás las que quieras conservar y guardás
+  las seleccionadas con respaldo. Podés marcar previamente solo algunas
+  canciones en el listado. No vuelve a subir ni elimina los originales.
+- En Editar también está «Leer original sin comentarios» para corregir una.
+- Si una ficha antigua contiene un PDF completo de varias canciones, usá
+  Originales > Preparar canciones > Una página o imagen por canción.
+  Cada hoja genera una ficha; el PDF completo permanece en Originales.
+
+La detección por tamaño se aplica al texto del PDF o a las posiciones que
+entrega el OCR de las imágenes. Una imagen de muy poca calidad puede necesitar
+alguna corrección en el editor. El texto pegado sin formato ya no contiene
+información sobre el tamaño original de cada frase.
+
+El editor ocupa la pantalla disponible. Tiene una hoja amplia, vista de sus
+secciones, «Separar aquí» y «Marcar renglón como sección». Reconoce Estrofa,
+Coro, Puente, Repetición de estribillo y variantes con puntos o separadores.
+Podés unir renglones borrando Enter. Al guardar elegís con o sin respaldo.
+
+BORRAR, PAPELERA Y COMPARTIDOS
+
+Editar y descargar están junto a cada nombre. Las marcas son redondas.
+Borrar aparece al pie del listado solo cuando hay canciones marcadas; pide
+confirmación con cantidad y títulos. Afecta exclusivamente esas fichas y las
+deja recuperables en Papelera. Los originales se conservan. Papelera/Volver
+es un filtro explícito, separado del botón Borrar.
+
+Las canciones, archivos y fondos internos del cancionero se excluyen de
+Compartidos. No se borran sus datos para ocultarlos de esa sección.
+
+COMPROBACIONES
+
+Probado con el PDF real de 29 canciones: 29 fichas y títulos separados,
+comentarios pequeños omitidos y repeticiones reconocidas. Exportación real:
+29 páginas A4 en modo una hoja, y PDF/TXT con sus separaciones correspondientes.
+Probados borrado de una seleccionada, restauración, respaldos y conflictos.
+Verificadas en la interfaz la barra en una fila, la vista previa sin scroll,
+los filtros, Pickr, el editor, la importación y el avance/retroceso por QR.
+El QR se decodificó también con un lector independiente.
+
+La prueba de sincronización usó una base local de prueba, sin modificar datos
+reales. Las reglas se compararon con el archivo completo anterior; los nodos
+ajenos a proyección se conservaron idénticos. El acceso real desde otra cuenta
+y los tiempos de red dependen de publicar las reglas y el Worker actualizados.

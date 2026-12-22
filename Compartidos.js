@@ -1,3 +1,4 @@
+import {urlMedioR2} from './medios-reproduccion.js?v=20261222-9';
 import {escucharPublicaciones, puedeVerPublicacion} from "./visibilidad-publicaciones.js";
 import { botonAdjuntosHTML } from './documentos-adjuntos.js?v=20261102-colectas-11';
 import { ordenarArchivosPorPortada } from './agenda-archivos.js?v=20261109-medios-1';
@@ -1245,8 +1246,8 @@ window.compAbrirMedia=function compAbrirMedia(url,tipo='imagen',titulo='Archivo'
   if(recienAbierto)modal.__compFocus=document.activeElement;
   document.getElementById('compMediaTitulo').textContent=titulo||'Imagen';
   const fileName=opciones.fileName||compFileName(url,tipo==='video'?'video.mp4':tipo==='audio'?'audio.mp3':'imagen.png');
-  if(tipo==='video')body.innerHTML=`<video controls playsinline><source src="${compEscape(url)}"></video>`;
-  else if(tipo==='audio')body.innerHTML=`<audio controls src="${compEscape(url)}"></audio>`;
+  if(tipo==='video')body.innerHTML=`<video controls playsinline><source src="${compEscape(urlMedioR2(url))}"></video>`;
+  else if(tipo==='audio')body.innerHTML=`<audio controls preload="none" src="${compEscape(urlMedioR2(url))}"></audio>`;
   else body.innerHTML=`<img data-va-imagen src="${compEscape(url)}" alt="${compEscape(titulo)}">`;
   document.getElementById('compMediaBtnDescargar').onclick=()=>compDescargarUrl(url,fileName);
   document.getElementById('compMediaBtnCompartir').onclick=()=>compCompartirUrl(url,fileName);
@@ -1470,6 +1471,12 @@ window.compPausarPromos = function compPausarPromos() {
   setTimeout(compIniciarPromosAuto, 12000);
 };
 
+function compEsRecursoInterno(item = {}) {
+  return String(item.tipo || '').startsWith('cancionero') ||
+    String(item.rama || '').toLowerCase() === 'cancionero' ||
+    [item.id, item.edicionId, item._compId].some(id => /^can_/.test(String(id || '')));
+}
+
 function compFlattenCompartidos(val = {}) {
   const out = [];
 
@@ -1500,7 +1507,7 @@ function compFlattenCompartidos(val = {}) {
     });
   });
 
-  return out;
+  return out.filter(item => !compEsRecursoInterno(item));
 }
 
 function iniciarEscuchaCompartidos() {
@@ -1547,7 +1554,8 @@ function iniciarEscuchaCompartidosEdiciones() {
 
   escucharPublicaciones(db, "ediciones", (datos, listo = true) => {
     compEdicionesListo = listo;
-    compartidosEdicionesCache = Object.entries(datos).map(([id, item]) => ({...item, id}));
+    compartidosEdicionesCache = Object.entries(datos).map(([id, item]) => ({...item, id}))
+      .filter(item => !compEsRecursoInterno(item));
     window.__EDICIONES_CACHE = compartidosEdicionesCache;
     renderCompartidos();
   });
@@ -3747,8 +3755,8 @@ function compRenderNota(item) {
             <div class="nota-audio-publicado">
               <audio
                 controls
-                preload="metadata"
-                src="${compEscape(audioUrl)}"
+                preload="none"
+                src="${compEscape(urlMedioR2(audioUrl))}"
               ></audio>
             </div>
           `
@@ -4554,7 +4562,7 @@ const predicaHTML =
             ? `
               <div class="comp-post-video" onclick="compAbrirMedia('${compJs(url)}', 'video')" role="button">
                 <video preload="metadata" muted playsinline>
-                  <source src="${compEscape(url)}">
+                  <source src="${compEscape(urlMedioR2(url))}">
                 </video>
               </div>
             `
@@ -5043,6 +5051,7 @@ onclick="window.edAgregarStickersWhatsApp ? window.edAgregarStickersWhatsApp('${
 }
 
 function compEdicionRecursoComoItem(ed = {}) {
+  if (compEsRecursoInterno(ed)) return null;
   const id = String(ed?.id || "").trim();
   if (!id) return null;
 
@@ -5080,7 +5089,7 @@ function compUnificarItems() {
   // ✅ Ediciones SIEMPRE salen de Recursos > Ediciones.
   // Así los filtros de Compartidos usan la misma fuente que Recursos.
   const edicionesDesdeRecursos = (compartidosEdicionesCache || [])
-    .filter(item => puedeVerPublicacion(item))
+    .filter(item => !compEsRecursoInterno(item) && puedeVerPublicacion(item))
     .map(compEdicionRecursoComoItem)
     .filter(Boolean);
 
@@ -5099,6 +5108,7 @@ function compUnificarItems() {
   const vistos = new Set();
 
   return todos
+    .filter(item => !compEsRecursoInterno(item))
     .filter(item =>
       ["edicion", "rh", "imagen", "nota", "devocional", "subido"].includes(item?.tipo || "")
     )

@@ -34,12 +34,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
 // ================= FIREBASE CONFIG =================
-const firebaseConfig = {
-  apiKey: "AIzaSyBtDcQ2DhgMpLsn4FCdF82QNstfvAjguQ4",
-  authDomain: "vidaabundante-f118a.firebaseapp.com",
-  databaseURL: "https://vidaabundante-f118a-default-rtdb.firebaseio.com",
-  projectId: "vidaabundante-f118a",
- };
+import {firebaseConfig} from './firebase-config.js?v=20261222-9';
 
 // ================= ☁️ R2 =================
 // ✅ SIN FIREBASE FUNCTIONS: Biblia usa Cloudflare Worker + R2
@@ -3587,7 +3582,15 @@ window.vaDatosBibliaProyeccion = async (opciones = {}) => {
     .filter(v => v.Libro === libro && v.Capitulo === capitulo).map(v => v.Versiculo);
   const actual = String(window.vaBibliaVersiculoElegido || '').split('_');
   const inicio = elegidos[0] || (actual[0] === libro && Number(actual[1]) === capitulo ? Number(actual[2]) : numeros[0]);
-  return {libros, libro, capitulo, filas, seleccion:elegidos, inicio,
+  const comienzos = new Map();
+  for (const [i, datos] of [bibliaDataRV, bibliaDataNTV].entries()) for (const v of datos) {
+    if (v.Libro !== libro) continue;
+    const cap = Number(v.Capitulo), num = Number(v.Versiculo),version = i ? 'NTV' : 'RV1960';
+    let resumen = comienzos.get(cap);if (!resumen) {resumen = {numero:cap, RV1960:'', NTV:'', primeroRV:Infinity, primeroNTV:Infinity};comienzos.set(cap,resumen);}
+    const campo = i ? 'primeroNTV' : 'primeroRV';if(num < resumen[campo]) {resumen[campo]=num;resumen[version]=String(v[version]||'');}
+  }
+  const resumenCapitulos = [...comienzos.values()].sort((a,b)=>a.numero-b.numero).map(({numero,RV1960,NTV})=>({numero,RV1960,NTV}));
+  return {libros, libro, capitulo, filas, seleccion:elegidos, inicio, resumenCapitulos,
     version:lecturaDobleBiblia ? "ambas" : versionActual};
 };
 
@@ -18221,6 +18224,9 @@ function buscarCitaBiblia(entrada, libros) {
       (!versiculo || Number(v.Versiculo) === versiculo));
   return {libro, capitulo, versiculo, existe};
 }
+// La mesa de proyección utiliza el mismo intérprete de citas que el lector.
+window.vaInterpretarCitaBiblia = entrada => buscarCitaBiblia(entrada,
+  [...new Set(bibliaDataRV.map(v=>v.Libro))].map(value=>({value,textContent:value,disabled:false})));
 
 function vaPrepararSelectoresBiblia() {
   document.getElementById('buscarLibroBiblia')?.remove();

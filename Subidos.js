@@ -1,3 +1,4 @@
+import {urlMedioR2} from './medios-reproduccion.js?v=20261222-9';
 import {audienciaPublicacion, campoVisibilidad, escucharPublicaciones, nivelPublicacion, verificarAccesoPublicacion, visibilidadEnLote} from "./visibilidad-publicaciones.js";
 import {conPausasNarracion} from "./narracion-texto.js?v=20261124-1";
 import { crearGestorArchivosAgenda, ordenarArchivosPorPortada } from './agenda-archivos.js?v=20261109-medios-1';
@@ -6171,7 +6172,7 @@ function subidosHtmlArchivoVisor(archivo, idx) {
   if (tipo === "video") {
     return `
       <section id="subidosVisorArchivo-${idx}" class="subidos-visor-archivo-slide" data-subidos-archivo="${idx}">
-        <video src="${url}" controls playsinline preload="metadata"></video>
+        <video src="${escaparHtml(urlMedioR2(url))}" controls playsinline preload="none"></video>
       </section>
     `;
   }
@@ -6182,7 +6183,7 @@ function subidosHtmlArchivoVisor(archivo, idx) {
         <div class="subidos-visor-archivo-audio">
           <i class="fa-solid fa-headphones"></i>
           <strong>${nombre}</strong>
-          <audio src="${url}" controls preload="metadata"></audio>
+          <audio src="${escaparHtml(urlMedioR2(url))}" controls preload="none"></audio>
         </div>
       </section>
     `;
@@ -7512,8 +7513,8 @@ function subidosHtmlAudioPredica(it = {}) {
       <audio
         controls
         playsinline
-        preload="metadata"
-        src="${escaparHtml(audioUrl)}"
+        preload="none"
+        src="${escaparHtml(urlMedioR2(audioUrl))}"
       ></audio>
     </div>
   `;
