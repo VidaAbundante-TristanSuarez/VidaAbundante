@@ -1,5 +1,5 @@
 import {urlMedioR2} from './medios-reproduccion.js?v=20261222-9';
-import {audienciaPublicacion, campoVisibilidad, escucharPublicaciones, nivelPublicacion, verificarAccesoPublicacion, visibilidadEnLote} from "./visibilidad-publicaciones.js";
+import {audienciaPublicacion, campoVisibilidad, escucharPublicaciones, nivelPublicacion, verificarAccesoPublicacion, visibilidadEnLote} from "./visibilidad-publicaciones.js?v=20261222-11";
 import {conPausasNarracion} from "./narracion-texto.js?v=20261124-1";
 import { crearGestorArchivosAgenda, ordenarArchivosPorPortada } from './agenda-archivos.js?v=20261109-medios-1';
 import { botonAdjuntosHTML } from './documentos-adjuntos.js?v=20261102-colectas-11';

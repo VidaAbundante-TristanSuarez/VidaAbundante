@@ -1,0 +1,471 @@
+{
+  "version": "20261222-11",
+  "archivos": [
+    {
+      "url": "Compartidos.js",
+      "obligatorio": true
+    },
+    {
+      "url": "Subidos.js",
+      "obligatorio": true
+    },
+    {
+      "url": "adornos-editor.js",
+      "obligatorio": true
+    },
+    {
+      "url": "agenda-archivos.js",
+      "obligatorio": true
+    },
+    {
+      "url": "biblia.audio.js",
+      "obligatorio": true
+    },
+    {
+      "url": "biblia.js",
+      "obligatorio": true
+    },
+    {
+      "url": "biblia.tts.js",
+      "obligatorio": true
+    },
+    {
+      "url": "carga-imagenes.js",
+      "obligatorio": true
+    },
+    {
+      "url": "compartidos.css",
+      "obligatorio": true
+    },
+    {
+      "url": "devocionales.css",
+      "obligatorio": true
+    },
+    {
+      "url": "devocionales.js",
+      "obligatorio": true
+    },
+    {
+      "url": "documentos-adjuntos.js",
+      "obligatorio": true
+    },
+    {
+      "url": "efectos-devocional.js",
+      "obligatorio": true
+    },
+    {
+      "url": "exportacion-imagen.js",
+      "obligatorio": true
+    },
+    {
+      "url": "firebase-config.js",
+      "obligatorio": true
+    },
+    {
+      "url": "firebase-lecturas.js",
+      "obligatorio": true
+    },
+    {
+      "url": "flyers-horario.js",
+      "obligatorio": true
+    },
+    {
+      "url": "flyers.css",
+      "obligatorio": true
+    },
+    {
+      "url": "fondos-armonizados.js",
+      "obligatorio": true
+    },
+    {
+      "url": "fondos-paleta.js",
+      "obligatorio": true
+    },
+    {
+      "url": "fuentes-impresion.js",
+      "obligatorio": true
+    },
+    {
+      "url": "fuentes-salmos.css",
+      "obligatorio": true
+    },
+    {
+      "url": "imagen-editor.js",
+      "obligatorio": true
+    },
+    {
+      "url": "login.js",
+      "obligatorio": true
+    },
+    {
+      "url": "markdown.js",
+      "obligatorio": true
+    },
+    {
+      "url": "medios-reproduccion.js",
+      "obligatorio": true
+    },
+    {
+      "url": "narracion-texto.js",
+      "obligatorio": true
+    },
+    {
+      "url": "notas-markdown.js",
+      "obligatorio": true
+    },
+    {
+      "url": "paginacion-notas.js",
+      "obligatorio": true
+    },
+    {
+      "url": "publicaciones-imagen.js",
+      "obligatorio": true
+    },
+    {
+      "url": "pwa-install.js",
+      "obligatorio": true
+    },
+    {
+      "url": "sin-conexion-almacen.js",
+      "obligatorio": true
+    },
+    {
+      "url": "sin-conexion-escrituras.js",
+      "obligatorio": true
+    },
+    {
+      "url": "sin-conexion-lecturas.js",
+      "obligatorio": true
+    },
+    {
+      "url": "sin-conexion-recursos.js",
+      "obligatorio": true
+    },
+    {
+      "url": "sin-conexion.css",
+      "obligatorio": true
+    },
+    {
+      "url": "sin-conexion.js",
+      "obligatorio": true
+    },
+    {
+      "url": "styles.css",
+      "obligatorio": true
+    },
+    {
+      "url": "subidos.css",
+      "obligatorio": true
+    },
+    {
+      "url": "texturas-editor.js",
+      "obligatorio": true
+    },
+    {
+      "url": "visibilidad-publicaciones.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/Ediciones.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/Recursos.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/cancionero-clasificacion.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/cancionero-editor.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/cancionero-fondos.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/cancionero-hoja.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/cancionero-offline.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/cancionero-pixabay.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/cancionero-texto.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/cancionero.css",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/cancionero.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/colectas.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/control-telefono.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/ediciones.css",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/mensajes-hermanos.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/proyeccion.html",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/telefono.html",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/telefono.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/vendor/fflate.min.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/vendor/pdf-lib.min.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/vendor/pdf.min.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/vendor/pdf.worker.min.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/vendor/qrcode.min.js",
+      "obligatorio": true
+    },
+    {
+      "url": "ABC/1 Salvación.html",
+      "obligatorio": false
+    },
+    {
+      "url": "ABC/2 Pecado.html",
+      "obligatorio": false
+    },
+    {
+      "url": "ABC/3 La Palabra.html",
+      "obligatorio": false
+    },
+    {
+      "url": "ABC/4 La Oración.html",
+      "obligatorio": false
+    },
+    {
+      "url": "ABC/5 Espíritu Santo.html",
+      "obligatorio": false
+    },
+    {
+      "url": "ABC/6 Bautismo.html",
+      "obligatorio": false
+    },
+    {
+      "url": "ABC/7 La Mayordomía.html",
+      "obligatorio": false
+    },
+    {
+      "url": "ABC/8 Evangelismo.html",
+      "obligatorio": false
+    },
+    {
+      "url": "ABC/9 La visión de la iglesia.html",
+      "obligatorio": false
+    },
+    {
+      "url": "ABC/INTRO.html",
+      "obligatorio": false
+    },
+    {
+      "url": "ABC/abc.js",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/RH/El Paralítico de Betesda.html",
+      "obligatorio": false
+    },
+    {
+      "url": "materiales/RH/El comportamiento de Jesús ante el pecado.html",
+      "obligatorio": false
+    },
+    {
+      "url": "materiales/RH/El milagro del paralítico traído por 4 amigos.html",
+      "obligatorio": false
+    },
+    {
+      "url": "materiales/RH/El momento del milagro.html",
+      "obligatorio": false
+    },
+    {
+      "url": "materiales/RH/Estamos preparados para el milagro.html",
+      "obligatorio": false
+    },
+    {
+      "url": "materiales/RH/Reconciliación.html",
+      "obligatorio": false
+    },
+    {
+      "url": "index.html",
+      "obligatorio": true
+    },
+    {
+      "url": "login.html",
+      "obligatorio": true
+    },
+    {
+      "url": "manifest.webmanifest",
+      "obligatorio": true
+    },
+    {
+      "url": "VidaAbundante - RV1960.json?v=2026-05-01-correcciones2",
+      "obligatorio": true,
+      "biblia": true
+    },
+    {
+      "url": "biblia_ntv.json?v=20261109-proverbios-31",
+      "obligatorio": true,
+      "biblia": true
+    },
+    {
+      "url": "img/app/icon-192.png",
+      "obligatorio": false
+    },
+    {
+      "url": "img/app/icon-512.png",
+      "obligatorio": false
+    },
+    {
+      "url": "img/app/preview-whatsapp.jpg",
+      "obligatorio": false
+    },
+    {
+      "url": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+      "obligatorio": true
+    },
+    {
+      "url": "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
+      "obligatorio": true
+    },
+    {
+      "url": "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js",
+      "obligatorio": true
+    },
+    {
+      "url": "https://cdn.jsdelivr.net/npm/@simonwep/pickr/dist/pickr.min.js",
+      "obligatorio": true
+    },
+    {
+      "url": "https://cdn.jsdelivr.net/npm/@simonwep/pickr/dist/themes/classic.min.css",
+      "obligatorio": true
+    },
+    {
+      "url": "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js",
+      "obligatorio": true
+    },
+    {
+      "url": "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css",
+      "obligatorio": true
+    },
+    {
+      "url": "https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;700&family=Lora:wght@400;500;700&family=Roboto:wght@400;500;700&family=Caveat:wght@400;500;700&family=Merriweather:wght@400;700&family=Lobster&family=Playfair+Display:wght@400;500;700&family=Montserrat:wght@400;500;700&family=Poppins:wght@400;500;700&family=Abril+Fatface&family=Cormorant:wght@400;500;700&family=Josefin+Sans:wght@400;500;700&family=Great+Vibes&family=Libre+Baskerville:wght@400;700&family=Alegreya:wght@400;500;700&family=DM+Serif+Display&family=Cinzel:wght@400;500;700&family=Oswald:wght@400;500;700&family=Bebas+Neue&family=Dancing+Script:wght@400;500;700&family=Courgette&display=swap",
+      "obligatorio": false
+    },
+    {
+      "url": "./fuentes-salmos.css?v=20261207-1",
+      "obligatorio": true
+    },
+    {
+      "url": "styles.css?v=20261119-visibilidad-1",
+      "obligatorio": true
+    },
+    {
+      "url": "devocionales.css?v=20261221-1",
+      "obligatorio": true
+    },
+    {
+      "url": "subidos.css?v=20261124-numeros-versiculos-1",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/ediciones.css?v=2",
+      "obligatorio": true
+    },
+    {
+      "url": "compartidos.css?v=20261109-medios-1",
+      "obligatorio": true
+    },
+    {
+      "url": "flyers.css?v=20261124-stickers-1",
+      "obligatorio": true
+    },
+    {
+      "url": "./medios-reproduccion.js?v=20261222-9",
+      "obligatorio": true
+    },
+    {
+      "url": "./biblia.js?v=20261222-11",
+      "obligatorio": true
+    },
+    {
+      "url": "biblia.audio.js?v=20261217-1",
+      "obligatorio": true
+    },
+    {
+      "url": "biblia.tts.js?v=20260714-tts-arpa-web-priority-3",
+      "obligatorio": true
+    },
+    {
+      "url": "sin-conexion.js?v=20261222-11",
+      "obligatorio": true
+    },
+    {
+      "url": "devocionales.js?v=20261221-1",
+      "obligatorio": true
+    },
+    {
+      "url": "Subidos.js?v=20261222-11",
+      "obligatorio": true
+    },
+    {
+      "url": "ABC/abc.js?v=20260705-abc-sticky-9",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/Recursos.js?v=20261222-11",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/Ediciones.js?v=20261222-11",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/cancionero.js?v=20261222-11",
+      "obligatorio": true
+    },
+    {
+      "url": "./Compartidos.js?v=20261222-11",
+      "obligatorio": true
+    }
+  ]
+}

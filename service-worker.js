@@ -1,236 +1,42 @@
-const VA_CACHE = "vida-abundante-pwa-v4";
-
-const APP_SHELL = [
-  "/VidaAbundante/",
-  "/VidaAbundante/index.html",
-
-  "/VidaAbundante/manifest.webmanifest",
-
-  "/VidaAbundante/styles.css",
-  "/VidaAbundante/devocionales.css",
-  "/VidaAbundante/subidos.css",
-  "/VidaAbundante/compartidos.css",
-  "/VidaAbundante/materiales/ediciones.css",
-
-  "/VidaAbundante/biblia.js",
-  "/VidaAbundante/biblia.audio.js",
-  "/VidaAbundante/biblia.tts.js",
-  "/VidaAbundante/devocionales.js",
-  "/VidaAbundante/Subidos.js",
-  "/VidaAbundante/ABC/abc.js",
-  "/VidaAbundante/materiales/Recursos.js",
-  "/VidaAbundante/materiales/colectas.js",
-  "/VidaAbundante/materiales/mensajes-hermanos.js",
-  "/VidaAbundante/materiales/Ediciones.js",
-  "/VidaAbundante/Compartidos.js",
-  "/VidaAbundante/carga-imagenes.js",
-  "/VidaAbundante/publicaciones-imagen.js",
-  "/VidaAbundante/exportacion-imagen.js",
-  "/VidaAbundante/imagen-editor.js",
-  "/VidaAbundante/texturas-editor.js",
-  "/VidaAbundante/adornos-editor.js",
-  "/VidaAbundante/fondos-armonizados.js",
-  "/VidaAbundante/paginacion-notas.js",
-  "/VidaAbundante/efectos-devocional.js",
-
-  "/VidaAbundante/img/app/icon-192.png",
-  "/VidaAbundante/img/app/icon-512.png",
-  "/VidaAbundante/img/app/preview-whatsapp.jpg"
-];
-
-function esRequestValida(request) {
-  if (!request || request.method !== "GET") return false;
-
-  const url = new URL(request.url);
-
-  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
-
-  return true;
+/* Vida Abundante: arranque, Biblias completas y recursos preparados del dispositivo. */
+const VERSION='20261222-11',APP_CACHE='vida-abundante-app-v11',MEDIOS_CACHE='vida-abundante-medios-v1';
+const BASE=new URL('./',self.location.href),MANIFIESTO=new URL('sin-conexion-manifiesto.json',BASE).href;
+let preparacion;const pendientes=new Map();
+const local=u=>u.origin===BASE.origin&&u.pathname.startsWith(BASE.pathname);
+const dinamico=u=>/\.(?:firebaseio\.com|firebasedatabase\.app)$/.test(u.hostname)||/^(?:identitytoolkit|securetoken|firebasestorage)\.googleapis\.com$/.test(u.hostname);
+const cdn=u=>['cdn.jsdelivr.net','cdnjs.cloudflare.com','fonts.googleapis.com','fonts.gstatic.com','www.gstatic.com'].includes(u.hostname)&&(!u.hostname.endsWith('gstatic.com')||u.hostname==='fonts.gstatic.com'||u.pathname.startsWith('/firebasejs/'));
+const medio=u=>u.hostname==='cdn.pixabay.com'||u.hostname==='pub-f0843badb1194dc79fd37b3a5526e273.r2.dev'||u.hostname==='subir-imagen-r2.vidaabundante-tristansuarez.workers.dev'&&u.searchParams.has('url');
+const estatico=u=>local(u)&&/\.(?:js|mjs|css|json|html|webmanifest|woff2?|ttf|png|jpe?g|webp|svg|ico)$/i.test(u.pathname);
+const avisar=async detalle=>{for(const c of await self.clients.matchAll({includeUncontrolled:true,type:'window'}))if(c.url.startsWith(BASE.href))c.postMessage({tipo:'va-sin-conexion',...detalle});};
+async function buscar(cache,request,flexible=false){return await cache.match(request)||flexible&&await cache.match(request,{ignoreSearch:true,ignoreVary:true})||null;}
+async function guardar(cache,request,response){if(response?.ok&&response.status!==206){try{await cache.put(request,response.clone());}catch(e){await avisar({error:'No hay espacio suficiente para conservar todos los archivos sin conexión.'});throw e;}}return response;}
+function dependencias(texto,url,tipo){
+  const urls=[];if(/javascript|ecmascript/.test(tipo)||/\.m?js(?:\?|$)/.test(url))for(const m of texto.matchAll(/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?)["']([^"']+)["']/g)){if(!/^(?:\.\.?\/|\/|https?:\/\/)/.test(m[1]))continue;try{const u=new URL(m[1],url);if(local(u)||cdn(u))urls.push(u.href);}catch{}}
+  if(/text\/css/.test(tipo)||/\.css(?:\?|$)/.test(url)){
+    const bloques=[...texto.matchAll(/@font-face\s*\{[^}]+\}/gi)].map(m=>m[0]);
+    const fuente=bloques.length?bloques.filter(b=>!/unicode-range/i.test(b)||/U\+0000-00FF|U\+0100-0/i.test(b)).join('\n'):texto;
+    for(const m of fuente.matchAll(/url\(\s*["']?([^\s"')]+)["']?\s*\)/gi)){try{const u=new URL(m[1],url);if((local(u)||cdn(u))&&!/\.(?:ttf|eot|woff)(?:\?|$)/i.test(u.href))urls.push(u.href);}catch{}}
+  }return urls;
 }
-
-function esFirebaseODinamico(url) {
-  const host = url.hostname;
-
-  return (
-    host.includes("firebaseio.com") ||
-    host.includes("identitytoolkit.googleapis.com") ||
-    host.includes("securetoken.googleapis.com") ||
-    host.includes("firebasedatabase.app") ||
-    host.includes("firebasestorage.googleapis.com")
-  );
+async function preparar(){
+  if(preparacion)return preparacion;
+  preparacion=(async()=>{const cache=await caches.open(APP_CACHE),r=await fetch(MANIFIESTO,{cache:'reload'});if(!r.ok)throw Error('No pude leer la preparación sin conexión.');const manifiesto=await r.clone().json();if(manifiesto.version!==VERSION)throw Error('La actualización todavía no terminó de publicarse.');await guardar(cache,MANIFIESTO,r);
+    const cola=manifiesto.archivos.map(a=>({...a,url:new URL(a.url,BASE).href})),vistos=new Set(),fallos=[];let completados=0;
+    for(let i=0;i<cola.length;i+=4){const grupo=cola.slice(i,i+4);await Promise.all(grupo.map(async a=>{if(vistos.has(a.url))return;vistos.add(a.url);try{const u=new URL(a.url);if(!(local(u)||cdn(u))||dinamico(u))throw Error('Archivo no permitido.');let res=await buscar(cache,a.url,local(u));if(!res){res=await fetch(a.url,{cache:'reload',credentials:u.origin===BASE.origin?'same-origin':'omit',mode:'cors'});if(!res.ok)throw Error('Archivo no disponible: '+u.pathname);await guardar(cache,a.url,res);}const tipo=res.headers.get('Content-Type')||'';if(a.biblia){const datos=await res.clone().json();if(!Array.isArray(datos)||datos.length<30000||new Set(datos.map(v=>v.Libro)).size!==66)throw Error('La Biblia no se recibió completa.');}if(!u.pathname.includes('/vendor/')&&(/javascript|ecmascript|text\/css/.test(tipo)||/\.(?:m?js|css)$/.test(u.pathname))){const extras=dependencias(await res.clone().text(),a.url,tipo);for(const url of extras)if(!vistos.has(url)&&!cola.some(x=>x.url===url))cola.push({url,obligatorio:a.obligatorio&&/\.m?js(?:\?|$)/.test(url)});}completados++;}catch(e){await cache.delete(a.url);fallos.push({url:a.url,obligatorio:!!a.obligatorio});}await avisar({preparando:true,completados,total:cola.length});}));}
+    const estado={version:VERSION,fecha:Date.now(),completados,total:cola.length,fallos,listo:!fallos.some(f=>f.obligatorio)};await cache.put(new URL('__sin-conexion-estado',BASE).href,new Response(JSON.stringify(estado),{headers:{'Content-Type':'application/json'}}));await avisar({preparando:false,estado});if(!estado.listo)throw Error('Faltan archivos de la app. Conectate y volvé a preparar.');return estado;
+  })().finally(()=>{preparacion=null;});return preparacion;
 }
-
-function esDocumento(request) {
-  return request.mode === "navigate" ||
-    (request.headers.get("accept") || "").includes("text/html");
+self.addEventListener('install',e=>e.waitUntil(preparar().then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{await self.clients.claim();for(const nombre of await caches.keys())if(/^vida-abundante-(?:pwa|app)-/.test(nombre)&&nombre!==APP_CACHE){const antiguo=await caches.open(nombre),medios=await caches.open(MEDIOS_CACHE);for(const r of await antiguo.keys()){const u=new URL(r.url);if(medio(u)&&/\.(?:png|jpe?g|webp|svg)(?:$|\?)/i.test(u.pathname)){const res=await antiguo.match(r);if(res?.ok)await medios.put(r,res);}}await caches.delete(nombre);}})()));
+async function rango(response,header){
+  const blob=await response.blob(),total=blob.size,m=/^bytes=(\d*)-(\d*)$/.exec(header||'');let inicio=0,fin=total-1;
+  if(!m||!m[1]&&!m[2])return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+total}});
+  if(!m[1])inicio=Math.max(0,total-Number(m[2]));else{inicio=Number(m[1]);if(m[2])fin=Math.min(fin,Number(m[2]));}
+  if(!total||inicio>=total||fin<inicio)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+total}});
+  const headers=new Headers(response.headers);headers.delete('Content-Encoding');headers.set('Content-Range',`bytes ${inicio}-${fin}/${total}`);headers.set('Content-Length',String(fin-inicio+1));headers.set('Accept-Ranges','bytes');return new Response(blob.slice(inicio,fin+1,blob.type),{status:206,headers});
 }
-
-function esEstatico(url) {
-  const path = url.pathname.toLowerCase();
-
-  return (
-    url.origin === self.location.origin && path.startsWith("/vidaabundante/") &&
-    (
-      path.endsWith(".js") ||
-      path.endsWith(".css") ||
-      path.endsWith(".png") ||
-      path.endsWith(".jpg") ||
-      path.endsWith(".jpeg") ||
-      path.endsWith(".webp") ||
-      path.endsWith(".svg") ||
-      path.endsWith(".ico") ||
-      path.endsWith(".json") ||
-      path.endsWith(".webmanifest")
-    )
-  );
-}
-
-function esCDNCacheable(url) {
-  const host = url.hostname;
-
-  return (
-    host.includes("cdn.jsdelivr.net") ||
-    host.includes("cdnjs.cloudflare.com") ||
-    host.includes("fonts.googleapis.com") ||
-    host.includes("fonts.gstatic.com") ||
-    host.includes("gstatic.com")
-  );
-}
-
-async function ponerEnCache(request, response) {
-  try {
-    if (!response || !response.ok) return;
-
-    const copia = response.clone();
-    const cache = await caches.open(VA_CACHE);
-    await cache.put(request, copia);
-  } catch (e) {
-    // No rompemos la app si el cache falla.
-  }
-}
-
-async function networkFirst(request, event) {
-  const cache = await caches.open(VA_CACHE);
-
-  try {
-    const preload = event?.preloadResponse ? await event.preloadResponse : null;
-
-    if (preload) {
-      await ponerEnCache(request, preload);
-      return preload;
-    }
-
-    const fresh = await fetch(request);
-    await ponerEnCache(request, fresh);
-    return fresh;
-
-  } catch (e) {
-    const cached =
-      await cache.match(request) ||
-      await cache.match("/VidaAbundante/index.html") ||
-      await cache.match("/VidaAbundante/");
-
-    if (cached) return cached;
-
-    throw e;
-  }
-}
-
-async function staleWhileRevalidate(request,event) {
-  const cache = await caches.open(VA_CACHE);
-  const cached = await cache.match(request);
-
-  const update = fetch(request);
-  event.waitUntil(update.then(response => ponerEnCache(request, response), () => {}));
-  return cached || update.catch(() => Response.error());
-}
-
-async function cacheFirst(request, event) {
-  const cache = await caches.open(VA_CACHE);
-  const cached = await cache.match(request);
-
-  if (cached) return cached;
-
-  const fresh = await fetch(request);
-  event.waitUntil(ponerEnCache(request, fresh));
-  return fresh;
-}
-
-self.addEventListener("install", (event) => {
-  self.skipWaiting();
-
-  event.waitUntil(
-    caches.open(VA_CACHE).then(async (cache) => {
-      await Promise.allSettled(
-        APP_SHELL.map(async (url) => {
-          try {
-            const response = await fetch(url, { cache: "reload" });
-            if (response && response.ok) {
-              await cache.put(url, response.clone());
-            }
-          } catch (e) {}
-        })
-      );
-    })
-  );
-});
-
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    (async () => {
-      const keys = await caches.keys();
-
-      await Promise.all(
-        keys
-          .filter(key => key.startsWith('vida-abundante-') && key !== VA_CACHE)
-          .map(key => caches.delete(key))
-      );
-
-      if (self.registration.navigationPreload) {
-        try {
-          await self.registration.navigationPreload.enable();
-        } catch (e) {}
-      }
-
-      await self.clients.claim();
-    })()
-  );
-});
-
-self.addEventListener("fetch", (event) => {
-  const request = event.request;
-
-  if (!esRequestValida(request)) return;
-
-  const url = new URL(request.url);
-
-  // Firebase/Auth/DB siempre red. No cacheamos datos vivos.
-  if (esFirebaseODinamico(url)) return;
-
-  // HTML: red primero, cache solo si no hay conexión.
-  if (esDocumento(request)) {
-    event.respondWith(networkFirst(request, event));
-    return;
-  }
-
-  // Las miniaturas tienen URL versionada y se reutilizan al abrir otra galería.
-  if (url.origin === self.location.origin && url.pathname.startsWith('/VidaAbundante/img/miniaturas/')) {
-    event.respondWith(cacheFirst(request, event).catch(() => Response.error()));
-    return;
-  }
-
-  // Archivos principales de la app: abrir rápido con cache y actualizar atrás.
-  if (esEstatico(url)) {
-    event.respondWith(staleWhileRevalidate(request,event));
-    return;
-  }
-
-  // CDN de iconos/fuentes/librerías: cache primero.
-  if (esCDNCacheable(url)) {
-    event.respondWith(cacheFirst(request, event).catch(()=>Response.error()));
-    return;
-  }
-
-  // Los archivos de otros servicios siguen la red normal del navegador.
-  // No devolver undefined si falla una imagen o un audio remoto.
-});
+async function documento(request){const cache=await caches.open(APP_CACHE),url=new URL(request.url);let reloj;try{const r=await Promise.race([fetch(request),new Promise((_,reject)=>{reloj=setTimeout(()=>reject(Error('Sin conexión')),3500);})]);if(r.ok)return await guardar(cache,new Request(url.origin+url.pathname),r);}catch{}finally{clearTimeout(reloj);}const limpio=url.origin+url.pathname,c=await buscar(cache,limpio,true);if(c)return c;if(url.pathname===BASE.pathname||url.pathname===new URL('index.html',BASE).pathname)return await cache.match(new URL('index.html',BASE).href)||Response.error();return Response.error();}
+async function archivo(request,event){const cache=await caches.open(APP_CACHE),u=new URL(request.url),c=await buscar(cache,request,local(u));if(c)return c;const preparado=await(await caches.open(MEDIOS_CACHE)).match(request);if(preparado)return preparado;try{const r=await fetch(request);event.waitUntil(guardar(cache,request,r).catch(()=>{}));return r;}catch{return Response.error();}}
+async function archivoMedio(request,event){const cache=await caches.open(MEDIOS_CACHE),u=new URL(request.url),origen=u.hostname==='subir-imagen-r2.vidaabundante-tristansuarez.workers.dev'&&u.searchParams.has('url')?u.searchParams.get('url'):u.href,c=await buscar(cache,new Request(origen),false);if(c)return request.headers.has('Range')?rango(c,request.headers.get('Range')):c;const r=await fetch(request);const tipo=r.headers.get('Content-Type')||'',completo=/^bytes 0-(\d+)\/(\d+)$/.exec(r.headers.get('Content-Range')||'');if(r.ok&&/^(?:image|audio|video)\//.test(tipo)&&(r.status===200||completo&&Number(completo[1])+1===Number(completo[2]))){let copia=r;if(r.status===206){const cabeceras=new Headers(r.headers);cabeceras.delete('Content-Range');copia=new Response(r.clone().body,{status:200,headers:cabeceras});}event.waitUntil(guardar(cache,new Request(origen),copia).catch(()=>{}));}return r;}
+self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(dinamico(u))return;if(r.mode==='navigate'&&local(u)){e.respondWith(documento(r));return;}if(estatico(u)||cdn(u)){e.respondWith(archivo(r,e));return;}if(medio(u)||local(u)&&/\.(?:mp4|webm|mp3|m4a|ogg|wav|pdf)$/i.test(u.pathname))e.respondWith(archivoMedio(r,e).catch(()=>Response.error()));});
+self.addEventListener('message',e=>{if(!e.source?.url?.startsWith(BASE.href))return;const responder=v=>e.ports?.[0]?.postMessage(v);if(e.data?.tipo==='VA_PREPARAR')e.waitUntil(preparar().then(estado=>responder({ok:true,estado}),error=>responder({ok:false,error:error.message})));if(e.data?.tipo==='VA_ESTADO')e.waitUntil(caches.open(APP_CACHE).then(c=>c.match(new URL('__sin-conexion-estado',BASE).href)).then(async r=>responder({ok:true,estado:r?await r.json():null})));});

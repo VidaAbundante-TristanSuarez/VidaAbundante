@@ -1,3 +1,4 @@
+import {leerLocal,guardarLocal,borrarLocal,avisarAlmacenLocal,sinRed} from './sin-conexion-almacen.js?v=20261222-11';
 import {ref, query, orderByChild, equalTo, endAt, limitToFirst, onValue, get, update} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
@@ -47,6 +48,7 @@ function combinar(partes, uid) {
     .filter(([, item]) => puedeVerPublicacion(item, uid)));
 }
 
+const claveLocalPublicaciones=(db,ruta,uid)=>'publicaciones|'+(db.app?.options?.databaseURL||'principal')+'|'+ruta+'|'+uid;
 export function escucharPublicaciones(db, ruta, recibir, error = console.error) {
   let cancelar = [];
   let generacion = 0;
@@ -54,6 +56,8 @@ export function escucharPublicaciones(db, ruta, recibir, error = console.error) 
     const actual = ++generacion;
     cancelar.forEach(fn => fn());
     const uid = usuario?.uid || "";
+    const clave=claveLocalPublicaciones(db,ruta,uid);let entregadoRed=false;
+    leerLocal(clave).then(c=>{if(c&&actual===generacion&&!entregadoRed&&(window.__FB.auth.currentUser?.uid||'')===uid)recibir(combinar([c.datos],uid));}).catch(avisarAlmacenLocal);
     const lista = consultas(db, ruta, uid);
     const partes = new Array(lista.length);
     const pendientes = new Set(lista.keys());
@@ -61,10 +65,11 @@ export function escucharPublicaciones(db, ruta, recibir, error = console.error) 
       if (actual !== generacion) return;
       partes[indice] = datos;
       pendientes.delete(indice);
-      if (!pendientes.size) recibir(combinar(partes, uid));
+      if (!pendientes.size){entregadoRed=true;const datos=combinar(partes,uid);guardarLocal(clave,{uid,datos,fecha:Date.now()}).catch(avisarAlmacenLocal);recibir(datos);}
     };
     recibir({}, false);
     cancelar = lista.map((q, indice) => onValue(q, snap => entregar(indice, snap.val()), err => {
+      if(/permission.?denied/i.test(err.code||err.message||''))borrarLocal(clave).catch(avisarAlmacenLocal);
       entregar(indice, {});
       error(err);
     }));
@@ -78,9 +83,10 @@ export function escucharPublicaciones(db, ruta, recibir, error = console.error) 
 
 export async function leerPublicaciones(db, ruta) {
   await window.__FB.auth.authStateReady?.();
-  const uid = window.__FB.auth.currentUser?.uid || "";
-  const partes = await Promise.all(consultas(db, ruta, uid).map(async q => (await get(q)).val()));
-  return combinar(partes, uid);
+  const uid=window.__FB.auth.currentUser?.uid||'',clave=claveLocalPublicaciones(db,ruta,uid),copia=await leerLocal(clave);
+  if(sinRed()){if(copia)return combinar([copia.datos],uid);throw Error('Estas publicaciones todavía no están guardadas para usar sin conexión.');}
+  try{const partes=await Promise.all(consultas(db,ruta,uid).map(async q=>(await get(q)).val())),datos=combinar(partes,uid);if((window.__FB.auth.currentUser?.uid||'')!==uid)throw Error('La sesión cambió.');await guardarLocal(clave,{uid,datos,fecha:Date.now()});return datos;}
+  catch(e){if(/permission.?denied/i.test(e.code||e.message||'')){await borrarLocal(clave);throw e;}if(copia&&(window.__FB.auth.currentUser?.uid||'')===uid)return combinar([copia.datos],uid);throw e;}
 }
 
 export function campoVisibilidad(id, valor = "publica", permiteSoloYo = true) {

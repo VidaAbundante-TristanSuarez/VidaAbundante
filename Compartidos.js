@@ -1,15 +1,15 @@
 import {urlMedioR2} from './medios-reproduccion.js?v=20261222-9';
-import {escucharPublicaciones, puedeVerPublicacion} from "./visibilidad-publicaciones.js";
+import {escucharPublicaciones, puedeVerPublicacion} from "./visibilidad-publicaciones.js?v=20261222-11";
 import { botonAdjuntosHTML } from './documentos-adjuntos.js?v=20261102-colectas-11';
 import { ordenarArchivosPorPortada } from './agenda-archivos.js?v=20261109-medios-1';
 import { referenciasHTML, referenciasDePublicacion, carruselImagenHTML } from "./publicaciones-imagen.js?v=20261109-medios-1";
 import { normalizarUrlImagen, prepararCargaImagenes, urlMiniaturaImagen } from './carga-imagenes.js?v=20261109-medios-1';
 import {
   ref,
-  onValue,
   set,
   remove
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+import {onValue} from "./firebase-lecturas.js?v=20261222-11";
 
 /* ================= COMPARTIDOS - FEED ================= */
 

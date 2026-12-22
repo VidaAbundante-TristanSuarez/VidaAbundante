@@ -1,3 +1,4 @@
+import {leerLocal} from './sin-conexion-almacen.js?v=20261222-11';
 import { efectosPaleta, cuartoColorPaleta, colorPaleta, fondoPaletaCSS } from "./fondos-paleta.js?v=20261207-1";
 import { sombraIluminacionTexto, actualizarBotonLuzWrapper } from "./efectos-devocional.js?v=20261216-5";
 import { paginarNotaConSentido } from './paginacion-notas.js?v=20261216-1';
@@ -24,14 +25,11 @@ import {
 import {
   getDatabase,
   ref,
-  set,
-  remove,
-  onValue,
-  get,
   push,
   runTransaction,
   onDisconnect
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+import {onValue, get, set, remove} from "./firebase-lecturas.js?v=20261222-11";
 
 // ================= FIREBASE CONFIG =================
 import {firebaseConfig} from './firebase-config.js?v=20261222-9';
@@ -92,7 +90,7 @@ window.vaLoginAndroidError = function(mensaje = "") {
 async function vaConsumirLoginAndroidPendiente() {
   const idToken = localStorage.getItem(VA_ANDROID_ID_TOKEN_KEY) || "";
 
-  if (!idToken) return false;
+  if (!idToken || navigator.onLine === false) return false;
 
   vaLoginAndroidEnCurso = true;
 
@@ -837,6 +835,8 @@ const db = getDatabase(app);
 window.__FB = { db, auth };
 window.__AUTH = auth;
 window.__FB_API = { ref, set, remove, onValue, get, push, runTransaction, onDisconnect };
+// Presencia real de Firebase; esta ruta nunca se lee desde la copia local.
+let vaConexionTemporizador;onValue(ref(db,'.info/connected'),s=>{window.__VA_DB_CONECTADA__=!!s.val();clearTimeout(vaConexionTemporizador);if(s.val())window.__VA_DB_SIN_RED__=false;else vaConexionTemporizador=setTimeout(()=>{window.__VA_DB_SIN_RED__=true;window.dispatchEvent(new Event('va-conexion-firebase'));},3000);window.dispatchEvent(new Event('va-conexion-firebase'));});
 
 // ================= ✅ COMPARTIR: CANCELACIÓN NORMAL =================
 // Android / Chrome puede devolver "Share canceled" al cerrar el compartir.
@@ -2773,13 +2773,13 @@ window.dispatchEvent(new Event('va-permisos-actualizados'));
 };
 
 // ================= AUTH =====================================
-onAuthStateChanged(auth, user => {
+onAuthStateChanged(auth, async user => {
   uid = user ? user.uid : null;
 
   window.__UID = uid;
 
 if (!uid) {
-  if (vaLoginAndroidEnCurso || localStorage.getItem(VA_ANDROID_ID_TOKEN_KEY)) {
+  if (navigator.onLine !== false && (vaLoginAndroidEnCurso || localStorage.getItem(VA_ANDROID_ID_TOKEN_KEY))) {
     return;
   }
 
@@ -2823,9 +2823,11 @@ vaLimpiarParamsEntrada();
     console.warn("No pude actualizar apariencia en segundo plano:", e);
   });
 
-  // ✅ roles globales
-  window.__ES_ADMIN = false;
-  window.__ES_COLABORADOR = false;
+  // Solo recuperar permisos leídos con esta misma sesión, nunca inventar un login.
+  const uidPermisos=uid;let permisosLocales=[];try{permisosLocales=await Promise.all(['admins/','colaboradores/'].map(r=>leerLocal('lectura|'+uidPermisos+'|'+ref(db,r+uidPermisos).toString())));}catch{}
+  if(auth.currentUser?.uid!==uidPermisos)return;
+  window.__ES_ADMIN = permisosLocales[0]?.datos === true;
+  window.__ES_COLABORADOR = permisosLocales[1]?.datos === true;
 
   // ✅ cargar paleta de resaltadores del usuario
   sincronizarResaltadoresUsuario().then(() => {
