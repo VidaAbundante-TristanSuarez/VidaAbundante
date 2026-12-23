@@ -84,3 +84,21 @@ html:has(body.can-telefono){height:100%;overflow:hidden}body.can-telefono{margin
 .can-editor-tres{grid-template-columns:minmax(0,2.4fr) minmax(160px,.5fr) minmax(140px,.5fr);gap:6px}.can-editor-hoja{display:grid;grid-template-columns:repeat(var(--can-columnas-edicion,4),minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:5px;padding:6px;min-width:0}.can-editor-columna{position:relative;min-width:0;min-height:0;border:1px solid #d5e4ef;border-radius:9px;overflow:hidden;background:white}.can-editor-columna .can-editor-resaltado,.can-editor-clasificado .can-editor-columna textarea,.can-editor-clasificado #canEditorLetra{box-sizing:border-box;font:17px/1.5 Arial,sans-serif!important;padding:11px!important;letter-spacing:normal;word-spacing:normal;tab-size:8;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;text-align:left;border:0!important;border-radius:0!important}.can-editor-clasificado .can-editor-columna textarea{position:relative;z-index:1;display:block;width:100%;height:100%;min-height:0!important;resize:none;background:transparent!important;color:#183951;outline:none;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}.can-editor-columna .can-editor-resaltado{position:absolute;inset:0;margin:0;pointer-events:none;overflow:hidden;color:transparent}.can-editor-columna textarea::selection{background:#8bbfeb50}.can-editor-tres .can-editor-bloques article{font-size:13px;padding:8px}.can-editor-tres .can-editor-bloques article p{margin-top:5px}.can-columna-letra{padding:5px}.can-hoja-columnas .can-bloque{padding:5px;margin-bottom:7px}
 #cancioneroApp .can-barra-estilo{justify-content:center;gap:7px}.can-estilo-fila{margin-inline:auto;justify-content:center}.can-barra-estilo .can-ajuste>i{font-size:16px;display:inline-block}.can-barra-estilo #canInterlinea{width:38px!important}#cancioneroApp .can-barra-estilo.can-compacta{gap:5px!important}.can-barra-estilo.can-compacta .can-ajuste>i{display:inline-block;font-size:15px}.can-barra-estilo.can-compacta #canInterlinea{width:34px!important}
 @media(max-width:800px){.can-editor-tres{grid-template-columns:minmax(0,1fr) 145px;gap:5px}.can-editor-hoja{--can-columnas-edicion:1;padding:3px}.can-editor-columna .can-editor-resaltado,.can-editor-clasificado .can-editor-columna textarea,.can-editor-clasificado #canEditorLetra{font-size:16px!important;padding:10px!important}#canLetra.can-hoja-columnas{display:block;overflow:auto}.can-editor-tres .can-editor-bloques{display:none}}
+
+/* Disposición de lectura: independiente del modo de selección y de la salida. */
+#cancioneroApp .can-disposicion-letra{display:flex;align-items:center;gap:3px;border-left:1px solid #b8cfe0;padding-left:7px;white-space:nowrap;flex:none}
+#cancioneroApp .can-disposicion-letra[hidden]{display:none}
+.can-disposicion-rotulo{font-size:11px;color:#607b8f;margin-right:2px}
+.can-disposicion-letra button{border:1px solid #bfd5e5;border-radius:7px;padding:5px 7px;background:#fff;color:#31506e;min-width:24px;font:600 12px/1.2 inherit;cursor:pointer}
+.can-disposicion-letra button[aria-pressed=true]{background:#c1e0ff;border-color:#6fa8d3;color:#123b61}
+.can-disposicion-letra button:disabled{opacity:.4;cursor:default}
+#canLetra.can-hoja-columnas{grid-template-columns:repeat(var(--can-columnas-lectura,4),minmax(0,1fr));overflow:hidden}
+#canLetra.can-hoja-columnas>.can-columna-letra{overflow:hidden;overflow-wrap:anywhere;min-width:0;min-height:0}
+#canLetra.can-hoja-columnas>.can-columna-letra:last-child{overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable}
+#canLetra.can-hoja-columnas .can-bloque{min-width:0;overflow-wrap:anywhere}
+#canLetra.can-hoja-mapa{overflow:auto;padding:9px}
+.can-mapa-bloques{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:6px;align-content:start}
+.can-mapa-bloque{min-width:0;text-align:left;border:1px solid #bdd4e7;border-radius:9px;background:#f8fcff;color:#183951;padding:8px;cursor:pointer;display:flex;flex-direction:column;gap:4px}
+.can-mapa-bloque small{font-weight:700;color:#416d8c;font-size:12px;overflow-wrap:anywhere}
+.can-mapa-bloque span{font-size:13px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.can-mapa-bloque:hover,.can-mapa-bloque:focus-visible{background:#d7ecff;border-color:#90b9da}

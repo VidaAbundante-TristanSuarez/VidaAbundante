@@ -1,7 +1,7 @@
 import {crearCancioneroLocal} from './cancionero-offline.js?v=20261222-11';
 import {sinRed,avisarAlmacenLocal} from '../sin-conexion-almacen.js?v=20261222-11';
 import {guardarRecursoLocal,recursosLocales} from '../sin-conexion-recursos.js?v=20261222-11';
-import {catalogosCancionero,modeloDesdeTexto,modeloDeCancion,bloquesDeCancion,bloquesModelo,letraDesdeModelo,repartirBloques,unirModelos,trasladarComentarios} from './cancionero-clasificacion.js?v=20261222-11';
+import {catalogosCancionero,modeloDesdeTexto,modeloDeCancion,bloquesDeCancion,bloquesModelo,letraDesdeModelo,unirModelos,trasladarComentarios} from './cancionero-clasificacion.js?v=20261222-11';
 import {abrirEditorClasificado,selectorCategoriaHTML,vincularSelectorCategoria,administrarCatalogo} from './cancionero-editor.js?v=20261222-11';
 import {urlMedioR2} from '../medios-reproduccion.js?v=20261222-9';
 import {fuentesEditorImagen, montarOpcionesColorEditor} from '../imagen-editor.js?v=20261207-1';
@@ -32,13 +32,14 @@ let unidadesElegidas=new Set(),anclaUnidad=-1,ordenLocal=new Map(),archivadas=fa
 let proyeccion=null,datosBiblia=null,ventanaSalida=null,canal=null,canalToken='',seq=0,enviando=false;
 let vistaMesa='cancionero',versionBibliaMesa='RV1960',revisionBibliaMesa=0,gestorFondos=null;
 let catalogoConfig=null,catalogos=catalogosCancionero(),categoriaFiltro='',listadoComprimido=false,revisionAbrirCancion=0;
+let vistaLetra=null,ultimaVistaColumnas=null,observadorLetra=null;
 const historialOrden=new Map(),lecturasPreparadas=new Map(),archivosPreparados=new Map();
 let revisionEscucha=0,resolverPrimeraLectura,primeraLectura=new Promise(r=>resolverPrimeraLectura=r);
 const cancioneroLocal=crearCancioneroLocal({uidActual:()=>window.__FB?.auth?.currentUser?.uid||'',puedeEditar:()=>admin()&&window.__UID===window.__FB?.auth?.currentUser?.uid,conectado:()=>window.__VA_DB_CONECTADA__!==false&&!sinRed(),api:()=>window.__FB_API,db:()=>window.__FB?.db,alCambiar:datos=>{aplicarCatalogo(datos);resolverPrimeraLectura?.();}});
 try{listadoComprimido=localStorage.getItem('va_can_lista_comprimida')==='1';}catch{}
 let remoto=null,remotoEnvio=null,remotoAplicando=false,alturaObserver=null,editando=false;
 const controlSolicitado=new URLSearchParams(location.search).get('controlProyector')||'';
-function estilos(){if($('can-estilos'))return;const l=document.createElement('link');l.id='can-estilos';l.rel='stylesheet';l.href=new URL('cancionero.css?v=20261222-11',RAIZ);document.head.appendChild(l);}
+function estilos(){if($('can-estilos'))return;const l=document.createElement('link');l.id='can-estilos';l.rel='stylesheet';l.href=new URL('cancionero.css?v=20261223-layout1',RAIZ);document.head.appendChild(l);}
 function aviso(t,error=false,host=$('canEstado')){if(host){host.textContent=t;host.dataset.error=String(error);}}
 function toast(t){document.querySelector('.can-toast')?.remove();const n=document.createElement('div');n.className='can-toast';n.role='status';n.textContent=t;document.body.appendChild(n);setTimeout(()=>n.remove(),4500);}
 function dialogo(id,titulo,cuerpo,pie=''){estilos();$(id)?.remove();const d=document.createElement('dialog');d.id=id;d.className='can-dialog';d.setAttribute('aria-labelledby',id+'Encabezado');d.innerHTML=`<header class="can-modal-head"><h2 id="${id}Encabezado">${h(titulo)}</h2><button class="can-btn can-icono" type="button" data-cerrar aria-label="Cerrar">${icono('xmark')}</button></header><div class="can-modal-body">${cuerpo}</div>${pie?`<footer class="can-modal-foot">${pie}</footer>`:''}`;document.body.appendChild(d);d.querySelector('[data-cerrar]').onclick=()=>d.close();d.addEventListener('close',()=>d.remove(),{once:true});return d;}
@@ -259,7 +260,7 @@ export async function mostrarCancionero(){
   try{await escuchar();}catch(error){aviso(error.message,true);}
 }
 function controlesEstiloHTML(){return `<div class="can-barra can-controles can-barra-estilo" aria-label="Diseño del texto proyectado"><div class="can-estilo-fila"><label class="can-ajuste" title="Tamaño de letra">${icono('text-height')}<span class="can-paso"><button id="canMenos" aria-label="Achicar letra">−</button><input id="canTamano" type="number" min="18" max="160" aria-label="Tamaño de letra"><button id="canMas" aria-label="Agrandar letra">+</button></span></label><label class="can-ajuste" title="Separación entre renglones">${icono('arrows-up-down')}<span class="can-paso"><button id="canLineaMenos" aria-label="Menos separación entre renglones">−</button><input id="canInterlinea" type="number" min="0.9" max="2.4" step="0.05" aria-label="Separación entre renglones"><button id="canLineaMas" aria-label="Más separación entre renglones">+</button></span></label><label class="can-ajuste" title="Separación entre palabras">${icono('text-width')}<span class="can-paso"><button id="canPalabraMenos" aria-label="Menos separación entre palabras">−</button><input id="canEspacio" type="number" min="0" max="35" aria-label="Separación entre palabras"><button id="canPalabraMas" aria-label="Más separación entre palabras">+</button></span></label><button class="can-btn can-icono" id="canFuentes" title="Fuentes" aria-label="Fuentes">${icono('font')}</button><button class="can-btn can-icono" id="canNegrita" title="Negrita" aria-label="Negrita">B</button><button class="can-btn can-icono" id="canCursiva" title="Cursiva" aria-label="Cursiva"><i>I</i></button><button class="can-btn can-icono" id="canSubrayado" title="Subrayar" aria-label="Subrayar"><u>U</u></button><input id="canColor" type="hidden" value="#ffffff"><button id="canColorHost" class="pickr-host can-color-host" data-target="#canColor" type="button" aria-label="Color de letra" title="Color de letra"></button><button class="can-btn can-icono" id="canEfectoTipo" aria-label="Wrapper o iluminación" title="Wrapper o iluminación">${icono('circle-half-stroke')}</button><input id="canEfectoColor" type="hidden" value="#000000"><button id="canEfectoColorHost" class="pickr-host can-color-host" data-target="#canEfectoColor" type="button" aria-label="Color del wrapper o iluminación" title="Color del wrapper o iluminación"></button><label class="can-ajuste" title="Opacidad del wrapper o iluminación"><input id="canEfectoOpacidad" type="range" min="0" max="100" value="0" aria-label="Opacidad del wrapper o iluminación"></label></div></div>`;}
-function controlesSeleccionHTML(){return `<div class="can-barra can-controles-letra" aria-label="Selección y pasos de proyección"><div class="can-modos" role="group" aria-label="Seleccionar texto por"><button data-modo="palabra">Palabra</button><button data-modo="renglon">Renglón</button><button data-modo="parrafo">Párrafo</button><button data-modo="libre">Libre</button></div><span class="can-spacer"></span><button class="can-btn can-icono" id="canAnterior" title="Anterior" aria-label="Anterior">${icono('chevron-left')}</button><button class="can-btn can-icono" id="canSiguiente" title="Siguiente" aria-label="Siguiente">${icono('chevron-right')}</button></div>`;}
+function controlesSeleccionHTML(){return `<div class="can-barra can-controles-letra" aria-label="Selección y pasos de proyección"><div class="can-modos" role="group" aria-label="Seleccionar texto por"><button data-modo="palabra">Palabra</button><button data-modo="renglon">Renglón</button><button data-modo="parrafo">Párrafo</button><button data-modo="libre">Libre</button></div><div class="can-disposicion-letra" role="group" aria-label="Disposición visual de la letra"><span class="can-disposicion-rotulo">Vista</span>${[1,2,3,4,5].map(n=>`<button type="button" data-vista-letra="${n}" title="${n} ${n===1?'columna':'columnas'}" aria-label="${n} ${n===1?'columna':'columnas'}">${n}</button>`).join('')}<button type="button" data-vista-letra="mapa" title="Mapa de bloques" aria-label="Mapa de bloques">${icono('table-cells-large')} Mapa</button></div><span class="can-spacer"></span><button class="can-btn can-icono" id="canAnterior" title="Anterior" aria-label="Anterior">${icono('chevron-left')}</button><button class="can-btn can-icono" id="canSiguiente" title="Siguiente" aria-label="Siguiente">${icono('chevron-right')}</button></div>`;}
 function pintarModoListado(){if(!root)return;root.classList.toggle('can-listado-comprimido',listadoComprimido);const b=$('canComprimirLista');if(b){b.innerHTML=icono(listadoComprimido?'chevron-right':'chevron-left');b.title=listadoComprimido?'Abrir listado de canciones':'Comprimir listado de canciones';b.setAttribute('aria-label',b.title);b.setAttribute('aria-expanded',String(!listadoComprimido));}}
 function deshacerOrden(){const id=cancionAbierta?.id,historia=historialOrden.get(id);if(documentoAbierto?.tipo!=='cancion'||!historia?.length)return false;ordenLocal.set(id,historia.pop());unidadActual=-1;unidadesElegidas.clear();pintarLetra();return true;}
 function construirMesa(){
@@ -277,6 +278,7 @@ function construirMesa(){
   $('canAgregarLetra')?.addEventListener('click',()=>abrirImportacion());$('canArchivos').onclick=abrirArchivos;$('canDescargas').onclick=()=>abrirDescargas();$('canControlarPC')?.addEventListener('click',elegirPC);
   $('canArchivo').onclick=()=>{archivadas=!archivadas;seleccion.clear();pintarCatalogo();};$('canTodas').onchange=e=>{for(const c of cancionesVisibles())e.target.checked?seleccion.add(c.id):seleccion.delete(c.id);pintarSeleccionCatalogo();};$('canBorrarSeleccion').onclick=borrarSeleccionadas;
   root.querySelectorAll('[data-modo]').forEach(b=>b.onclick=()=>{modo=b.dataset.modo;unidadActual=-1;unidadesElegidas.clear();pintarLetra();pintarControles();});
+  root.querySelectorAll('[data-vista-letra]').forEach(b=>b.onclick=()=>{const v=b.dataset.vistaLetra;if(v==='mapa'){if(vistaLetra!=='mapa')ultimaVistaColumnas=vistaLetra;vistaLetra='mapa';}else{vistaLetra=Number(v);ultimaVistaColumnas=vistaLetra;}pintarLetra();});
   $('canAnterior').onclick=()=>accionProyector('anterior');$('canSiguiente').onclick=()=>accionProyector('siguiente');
   for(const [id,campo,delta] of [['canMenos','tamano',-4],['canMas','tamano',4],['canLineaMenos','interlinea',-.05],['canLineaMas','interlinea',.05],['canPalabraMenos','espacio',-1],['canPalabraMas','espacio',1]])$(id).onclick=()=>cambiarEstilo(campo,(proyeccion?.[campo]??preferencias()[campo])+delta);
   for(const [id,campo]of [['canTamano','tamano'],['canInterlinea','interlinea'],['canEspacio','espacio']])$(id).onchange=e=>cambiarEstilo(campo,e.target.value);
@@ -288,10 +290,11 @@ function construirMesa(){
 
   $('canEfectoTipo').onclick=()=>{if(!proyeccion.efectoOpacidad)proyeccion.efectoOpacidad=.8;cambiarEstilo('efecto',proyeccion.efecto==='luz'?'wrapper':'luz');};$('canEfectoOpacidad').oninput=e=>cambiarEstilo('efectoOpacidad',Number(e.target.value)/100);
   $('canEditar').onclick=()=>{if(cancionAbierta&&documentoAbierto?.tipo==='cancion')solicitarEdicion(cancionAbierta);};$('canGuardarOrden').onclick=guardarOrdenCancion;
-  let lectura=21;for(const [id,d]of [['canLecturaMenos',-2],['canLecturaMas',2]])$(id).onclick=()=>{lectura=limitar(lectura+d,12,42);$('canLetra').style.setProperty('--can-lectura',lectura+'px');};
+  let lectura=21;for(const [id,d]of [['canLecturaMenos',-2],['canLecturaMas',2]])$(id).onclick=()=>{lectura=limitar(lectura+d,12,42);$('canLetra').style.setProperty('--can-lectura',lectura+'px');if(documentoAbierto?.tipo==='cancion')pintarLetra();};
   root.onpointerdown=e=>{if(!e.target.closest('.can-busqueda-wrap'))$('canLibrosLista').hidden=true;};
   if(!proyeccion)nuevaProyeccion('cancion','',[]);
   montarColoresMesa();gestorFondos=montarFondosProyeccion($('canGaleriaFondosInline'),{worker:WORKER,admin:admin(),cuenta:{uid:window.__UID||'',api:window.__FB_API,db:window.__FB?.db,uidActual:()=>window.__UID},actual:()=>proyeccion?.fondo,obtenerSubidos:()=>videos,usar:async f=>{if(f&&sinRed()){try{await guardarRecursoLocal(f);}catch(e){aviso(e.message,true);return;}}proyeccion.fondo=f;actualizarProyeccion();if(f&&!sinRed())guardarRecursoLocal(f,t=>aviso(t)).then(()=>aviso('Fondo disponible sin conexión.')).catch(e=>aviso(e.message,true));},subir:subirFondoMesa,dialogo,velo:()=>proyeccion?.velo||0,ajustarVelo:v=>cambiarEstilo('velo',v)});
+  observadorLetra?.disconnect();const hoja=$('canLetra');let medida='';observadorLetra=new ResizeObserver(()=>{const m=hoja.clientWidth+':'+hoja.clientHeight+':'+window.matchMedia('(max-width:800px)').matches;if(m===medida)return;medida=m;if(hoja.clientWidth&&hoja.clientHeight&&documentoAbierto?.tipo==='cancion')requestAnimationFrame(()=>{if($('canLetra')===hoja)pintarLetra();});});observadorLetra.observe(hoja);
   new ResizeObserver(ajustarPreviewMesa).observe(root.querySelector('.can-preview-marco'));new ResizeObserver(ajustarBarraAcciones).observe(root.querySelector('.can-controles'));pintarModoListado();pintarVistaMesa();pintarCatalogo();pintarLetra();pintarControles();
 }
 function ajustarBarraAcciones(){const barra=root?.querySelector('.can-barra-estilo'),fila=barra?.querySelector('.can-estilo-fila');if(!barra||!fila||!barra.clientWidth)return;fila.style.zoom='';barra.classList.remove('can-compacta');const estilo=getComputedStyle(barra),ancho=barra.clientWidth-parseFloat(estilo.paddingLeft)-parseFloat(estilo.paddingRight);if(fila.getBoundingClientRect().width>ancho)barra.classList.add('can-compacta');const disponible=barra.clientWidth-parseFloat(getComputedStyle(barra).paddingLeft)-parseFloat(getComputedStyle(barra).paddingRight),natural=fila.getBoundingClientRect().width;if(natural>disponible)fila.style.zoom=String(Math.max(1,disponible-2)/natural);}
@@ -351,14 +354,54 @@ export function dividirUnidadesParaProyeccion(bloques,forma,estilo,medir){
   return construirUnidades(bloques,forma).flatMap((u,base)=>{const partes=paginarPantallas([{rotulo:u.rotulo,columnas:u.columnas}],estilo.tamano||72,medir,estilo);return partes.map((p,parte)=>({...u,base,parte,partes:partes.length,clave:base+':'+parte,columnas:partes.length===1?u.columnas:p.columnas}));});
 }
 function unidadesEnMesa(bloques){const estilo={...(proyeccion||preferencias()),tipo:documentoAbierto?.tipo||'cancion',titulo:documentoAbierto?.titulo||''},ctx=document.createElement('canvas').getContext('2d');ctx.font=`${estilo.italic?'italic ':''}${estilo.bold?700:400} ${estilo.tamano}px ${estilo.fuente}`;return dividirUnidadesParaProyeccion(bloques,modo==='libre'?'renglon':modo,estilo,t=>ctx.measureText(t).width);}
+// La disposición solo afecta la mesa de lectura; no altera el texto ni la proyección.
+function disposicionActual(){
+  if(vistaMesa==='biblia'||documentoAbierto?.tipo==='biblia')return 1;
+  if(vistaLetra==='mapa')return 'mapa';
+  if(window.matchMedia('(max-width:800px)').matches)return 1;
+  return vistaLetra??(listadoComprimido?4:1);
+}
+function redistribuirLetra(host){
+  const cols=[...host.querySelectorAll(':scope > .can-columna-letra')];
+  if(cols.length<2||!cols[0].clientHeight)return;
+  const nodos=[...host.querySelectorAll(':scope > .can-columna-letra > .can-bloque')];
+  const ultimo=cols.at(-1),scroll=ultimo.scrollTop,activo=document.activeElement;
+  // Reutilizar los nodos: conservar los eventos y el orden de los fragmentos.
+  let i=0;
+  // Medir en el ancho real de la columna, antes de dejarla sin desplazamiento.
+  const staging=document.createDocumentFragment();nodos.forEach(n=>staging.append(n));
+  for(const nodo of nodos){
+    let col=cols[i];col.append(nodo);
+    while(i<cols.length-1&&col.scrollHeight>col.clientHeight){
+      i++;col=cols[i];col.append(nodo);
+    }
+  }
+  cols.slice(0,-1).forEach(c=>c.scrollTop=0);ultimo.scrollTop=scroll;
+  if(activo&&host.contains(activo)&&document.activeElement!==activo)activo.focus({preventScroll:true});
+}
+function pintarMapaLetra(host,bloques){
+  host.innerHTML='<div class="can-mapa-bloques">'+bloques.map((b,i)=>{
+    const primera=b.columnas.flatMap(c=>c.texto.split('\n')).find(l=>l.trim())||'';
+    return `<button type="button" class="can-mapa-bloque" data-mapa-bloque="${i}" title="Abrir ${h(b.rotulo)}"><small>${i+1} · ${h(b.rotulo)}</small><span>${h(primera)}</span></button>`;
+  }).join('')+'</div>';
+  host.querySelectorAll('[data-mapa-bloque]').forEach(b=>b.onclick=()=>{
+    const i=Number(b.dataset.mapaBloque);vistaLetra=ultimaVistaColumnas;pintarLetra();
+    const bloque=host.querySelector('[data-bloque="'+i+'"]');
+    bloque?.scrollIntoView({block:'nearest',inline:'nearest'});
+    bloque?.querySelector('[data-unidad], [data-mover]')?.focus({preventScroll:true});
+  });
+}
 function pintarLetra(){
-  const host=$('canLetra');if(!host)return;const scroll=host.scrollTop,scrollColumnas=[...host.querySelectorAll('.can-columna-letra')].map(c=>c.scrollTop),multiple=listadoComprimido&&documentoAbierto?.tipo==='cancion'&&!window.matchMedia('(max-width:800px)').matches;host.classList.toggle('can-hoja-columnas',multiple);
+  const host=$('canLetra');if(!host)return;const scroll=host.scrollTop,scrollColumnas=[...host.querySelectorAll('.can-columna-letra')].map(c=>c.scrollTop),disposicion=disposicionActual(),esCancion=documentoAbierto?.tipo==='cancion',multiple=esCancion&&typeof disposicion==='number'&&disposicion>1,mapa=esCancion&&disposicion==='mapa';
+  host.classList.toggle('can-hoja-columnas',multiple);host.classList.toggle('can-hoja-mapa',mapa);host.style.setProperty('--can-columnas-lectura',String(multiple?disposicion:1));
+  const grupo=root.querySelector('.can-disposicion-letra');if(grupo)grupo.hidden=vistaMesa==='biblia';root.querySelectorAll('[data-vista-letra]').forEach(b=>{b.disabled=window.matchMedia('(max-width:800px)').matches&&Number(b.dataset.vistaLetra)>1;b.setAttribute('aria-pressed',String(b.dataset.vistaLetra===String(disposicion)));});
   if(!documentoAbierto){$('canEditar').disabled=true;$('canLetraTitulo').textContent=vistaMesa==='biblia'?'Versículos':'Letra completa';$('canGuardarOrden').hidden=true;host.innerHTML='<div class="can-vacio"><strong>'+ (vistaMesa==='biblia'?'Elegí un capítulo':'Elegí una canción')+'</strong><p>El texto se abre completo acá.</p></div>';return;}
   $('canLetraTitulo').textContent=documentoAbierto.titulo;$('canEditar').hidden=!admin()||documentoAbierto.tipo!=='cancion';$('canEditar').disabled=!cancionAbierta;$('canGuardarOrden').hidden=!admin()||!cancionAbierta||!ordenLocal.has(cancionAbierta.id)||documentoAbierto.tipo!=='cancion';
   if(documentoAbierto.tipo==='cancion'&&cancionAbierta)documentoAbierto.bloques=bloquesCancion(cancionAbierta).map(b=>({...b,columnas:[{etiqueta:'',texto:b.texto}]}));
   const claves=new Set([...unidadesElegidas].map(i=>unidades[i]?.clave)),claveActual=unidades[unidadActual]?.clave,bloques=documentoAbierto.bloques;unidades=unidadesEnMesa(bloques);unidadesElegidas=new Set(unidades.flatMap((u,i)=>claves.has(u.clave)?[i]:[]));unidadActual=unidades.findIndex(u=>u.clave===claveActual);
-  $('canLetraAyuda').textContent=multiple?'Arrastrá los bloques para cambiar el orden. Ctrl+Z deshace.':modo==='libre'?'Seleccioná palabras o renglones con el mouse o el dedo.':'Tocá el fragmento para proyectar. Las flechas recorren estos mismos fragmentos.';
+  $('canLetraAyuda').textContent=mapa?'Elegí un bloque para abrirlo en la letra completa.':multiple?'Arrastrá los bloques para cambiar el orden. Ctrl+Z deshace.':modo==='libre'?'Seleccioná palabras o renglones con el mouse o el dedo.':'Tocá el fragmento para proyectar. Las flechas recorren estos mismos fragmentos.';
   if(!bloques.length){host.innerHTML='<div class="can-vacio"><strong>Falta preparar la letra</strong><p>El archivo original está disponible en Originales.</p></div>';return;}
+  if(mapa){pintarMapaLetra(host,bloques);host.onpointerup=null;host.scrollTop=scroll;return;}
   const htmlBloques=bloques.map((b,bi)=>{
     const indices=unidades.flatMap((u,i)=>u.bloque===bi?[i]:[]),esBiblia=documentoAbierto.tipo==='biblia',mover=admin()&&!esBiblia;
     const cabecera=esBiblia?'':`<header class="can-bloque-head"><span>${h(b.rotulo)}</span>${mover?`<span title="Arrastrar bloque">${icono('grip-vertical')}</span><button data-mover="${bi}" data-delta="-1" aria-label="Subir ${h(b.rotulo)}">${icono('chevron-up')}</button><button data-mover="${bi}" data-delta="1" aria-label="Bajar ${h(b.rotulo)}">${icono('chevron-down')}</button>`:''}</header>`;
@@ -368,16 +411,16 @@ function pintarLetra(){
     else cuerpo=b.columnas.map((c,ci)=>`${c.etiqueta?`<div class="can-rotulo-version">${h(c.etiqueta)}</div>`:''}<div class="${modo==='palabra'?'can-palabras':''}">${indices.filter(i=>unidades[i].columna===ci).map((i,n,col)=>`${modo==='palabra'&&n&&unidades[i].linea!==unidades[col[n-1]].linea?'<br>':''}${contenidoUnidad(i,modo==='renglon'?'can-renglon':'')}`).join(modo==='palabra'?' ':'')}</div>`).join('');
     return `<section class="can-bloque ${esBiblia?'can-versiculo':''}" data-bloque="${bi}" ${esBiblia?`data-versiculo="${b.numero}"`:''} ${mover?'draggable="true"':''}>${cabecera}${esBiblia?`<span class="can-numero-versiculo">${b.numero}</span>`:''}<div class="can-bloque-textos">${cuerpo}</div></section>`;
   });
-  if(multiple){const fuente=parseFloat(getComputedStyle(host).fontSize)||21,ancho=Math.max(100,(host.clientWidth-36)/4),columnas=repartirBloques(bloques.map((b,i)=>({...b,indice:i})),4,b=>b.columnas.reduce((n,c)=>n+c.texto.split('\n').reduce((s,l)=>s+Math.max(1,Math.ceil(l.length/(ancho/(fuente*.55)))),0),0)*fuente*1.5+50);host.innerHTML=columnas.map((col,i)=>'<div class="can-columna-letra" aria-label="Columna '+(i+1)+'">'+col.map(b=>htmlBloques[b.indice]).join('')+'</div>').join('');}
+  if(multiple){host.innerHTML=Array.from({length:disposicion},(_,i)=>'<div class="can-columna-letra" aria-label="Columna '+(i+1)+'">'+(i===disposicion-1?htmlBloques.join(''):'')+'</div>').join('');}
   else host.innerHTML=htmlBloques.join('');
   host.querySelectorAll('[data-unidad]').forEach(b=>b.onclick=e=>{if(Date.now()<(root.__canFinArrastre||0))return;elegirUnidad(Number(b.dataset.unidad),e);});host.querySelectorAll('[data-mover]').forEach(b=>b.onclick=()=>moverBloque(Number(b.dataset.mover),Number(b.dataset.delta)));
   host.querySelectorAll('[draggable=true]').forEach(b=>{b.ondragstart=e=>{if((!multiple&&e.target.closest('button'))||modo==='libre'){e.preventDefault();return;}e.dataTransfer.setData('text/can-bloque',b.dataset.bloque);e.dataTransfer.effectAllowed='move';b.classList.add('can-arrastrando');};b.ondragend=()=>{root.__canFinArrastre=Date.now()+150;host.querySelectorAll('.can-arrastrando,.can-destino').forEach(n=>n.classList.remove('can-arrastrando','can-destino'));};b.ondragover=e=>{if(e.dataTransfer.types.includes('text/can-bloque')){e.preventDefault();b.classList.add('can-destino');}};b.ondragleave=()=>b.classList.remove('can-destino');b.ondrop=e=>{e.preventDefault();const i=Number(e.dataTransfer.getData('text/can-bloque')),j=Number(b.dataset.bloque);if(Number.isInteger(i)&&i!==j)moverBloque(i,j-i);};});
   host.onpointerup=()=>{if(modo!=='libre')return;requestAnimationFrame(()=>{const seleccionDOM=window.getSelection();if(!seleccionDOM?.rangeCount||!seleccionDOM.toString().trim())return;const rango=seleccionDOM.getRangeAt(0),columnas=new Map();let primero=null;host.querySelectorAll('[data-libre-bloque]').forEach(n=>{n.classList.remove('can-libre-elegido');if(!rango.intersectsNode(n))return;const parcial=rango.cloneRange();if(!n.contains(rango.startContainer))parcial.setStart(n,0);if(!n.contains(rango.endContainer))parcial.setEnd(n,n.childNodes.length);const texto=parcial.toString().trim();if(!texto)return;const bi=Number(n.dataset.libreBloque),ci=Number(n.dataset.libreCol),b=bloques[bi],etiqueta=b.columnas[ci].etiqueta;primero??={bi,ci,b};n.classList.add('can-libre-elegido');if(!columnas.has(etiqueta))columnas.set(etiqueta,[]);columnas.get(etiqueta).push(texto);});if(!primero)return;unidadesElegidas.clear();unidadActual=unidades.findIndex(u=>u.bloque===primero.bi&&u.columna===primero.ci);mostrarSeleccion([{rotulo:primero.b.rotulo,columnas:[...columnas].map(([etiqueta,textos])=>({etiqueta,texto:textos.join('\n\n')}))}]);});};
-  host.scrollTop=scroll;host.querySelectorAll('.can-columna-letra').forEach((c,i)=>c.scrollTop=scrollColumnas[i]||0);pintarMarca();pintarFragmentosSeleccion();
+  pintarMarca();pintarFragmentosSeleccion();host.scrollTop=scroll;if(multiple)host.querySelector('.can-columna-letra:last-child').scrollTop=scrollColumnas.at(-1)||0;
 }
 function pintarFragmentosSeleccion(){
-  $('canSeleccionLarga')?.remove();if(!documentoAbierto||!proyeccion||proyeccion.pantallas.length<2||proyeccion.documento?.titulo!==documentoAbierto.titulo)return;
-  const bloque=$('canLetra')?.querySelector('[data-bloque="'+(unidades[unidadActual]?.bloque||0)+'"] .can-bloque-textos');if(!bloque)return;const cont=document.createElement('div');cont.id='canSeleccionLarga';cont.className='can-seleccion-larga';cont.innerHTML='<small>Selección para proyectar</small>'+proyeccion.pantallas.map((p,i)=>`<button class="can-unidad can-parrafo" data-fragmento-seleccion="${i}" aria-pressed="${i===proyeccion.indice}">${p.columnas.map(c=>h(c.texto)).join('<br><br>')}</button>`).join('');bloque.appendChild(cont);cont.querySelectorAll('[data-fragmento-seleccion]').forEach(b=>b.onclick=()=>{proyeccion.indice=Number(b.dataset.fragmentoSeleccion);actualizarProyeccion();});
+  const host=$('canLetra');$('canSeleccionLarga')?.remove();if(!documentoAbierto||!proyeccion||proyeccion.pantallas.length<2||proyeccion.documento?.titulo!==documentoAbierto.titulo){if(host)redistribuirLetra(host);return;}
+  const bloque=$('canLetra')?.querySelector('[data-bloque="'+(unidades[unidadActual]?.bloque||0)+'"] .can-bloque-textos');if(!bloque){if(host)redistribuirLetra(host);return;}const cont=document.createElement('div');cont.id='canSeleccionLarga';cont.className='can-seleccion-larga';cont.innerHTML='<small>Selección para proyectar</small>'+proyeccion.pantallas.map((p,i)=>`<button class="can-unidad can-parrafo" data-fragmento-seleccion="${i}" aria-pressed="${i===proyeccion.indice}">${p.columnas.map(c=>h(c.texto)).join('<br><br>')}</button>`).join('');bloque.appendChild(cont);cont.querySelectorAll('[data-fragmento-seleccion]').forEach(b=>b.onclick=()=>{proyeccion.indice=Number(b.dataset.fragmentoSeleccion);actualizarProyeccion();});if(host)redistribuirLetra(host);
 }
 
 function moverBloque(i,delta){
