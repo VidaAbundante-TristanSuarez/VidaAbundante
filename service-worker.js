@@ -1,5 +1,5 @@
 /* Vida Abundante: arranque, Biblias completas y recursos preparados del dispositivo. */
-const VERSION='20261224-13',APP_CACHE='vida-abundante-app-v13',MEDIOS_CACHE='vida-abundante-medios-v1';
+const VERSION='20261224-14',APP_CACHE='vida-abundante-app-v14',MEDIOS_CACHE='vida-abundante-medios-v1';
 const BASE=new URL('./',self.location.href),MANIFIESTO=new URL('sin-conexion-manifiesto.json',BASE).href;
 let preparacion;const pendientes=new Map();
 const local=u=>u.origin===BASE.origin&&u.pathname.startsWith(BASE.pathname);

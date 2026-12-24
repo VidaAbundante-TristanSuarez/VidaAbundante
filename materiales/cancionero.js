@@ -2,7 +2,7 @@ import {crearCancioneroLocal} from './cancionero-offline.js?v=20261222-11';
 import {sinRed,avisarAlmacenLocal} from '../sin-conexion-almacen.js?v=20261222-11';
 import {guardarRecursoLocal,recursosLocales} from '../sin-conexion-recursos.js?v=20261222-11';
 import {catalogosCancionero,modeloDesdeTexto,modeloDeCancion,bloquesDeCancion,bloquesModelo,letraDesdeModelo,unirModelos,trasladarComentarios} from './cancionero-clasificacion.js?v=20261222-11';
-import {abrirEditorClasificado,selectorCategoriaHTML,vincularSelectorCategoria,administrarCatalogo} from './cancionero-editor.js?v=20261222-11';
+import {abrirEditorClasificado,selectorCategoriaHTML,vincularSelectorCategoria,administrarCatalogo} from './cancionero-editor.js?v=20261224-14';
 import {urlMedioR2} from '../medios-reproduccion.js?v=20261222-9';
 import {fuentesEditorImagen, montarOpcionesColorEditor} from '../imagen-editor.js?v=20261207-1';
 import {montarFondosProyeccion} from './cancionero-fondos.js?v=20261222-11';
@@ -39,7 +39,7 @@ const cancioneroLocal=crearCancioneroLocal({uidActual:()=>window.__FB?.auth?.cur
 try{listadoComprimido=localStorage.getItem('va_can_lista_comprimida')==='1';}catch{}
 let remoto=null,remotoEnvio=null,remotoAplicando=false,alturaObserver=null,editando=false;
 const controlSolicitado=new URLSearchParams(location.search).get('controlProyector')||'';
-function estilos(){if($('can-estilos'))return;const l=document.createElement('link');l.id='can-estilos';l.rel='stylesheet';l.href=new URL('cancionero.css?v=20261224-13',RAIZ);document.head.appendChild(l);}
+function estilos(){if($('can-estilos'))return;const l=document.createElement('link');l.id='can-estilos';l.rel='stylesheet';l.href=new URL('cancionero.css?v=20261224-14',RAIZ);document.head.appendChild(l);}
 function aviso(t,error=false,host=$('canEstado')){if(host){host.textContent=t;host.dataset.error=String(error);}}
 function toast(t){document.querySelector('.can-toast')?.remove();const n=document.createElement('div');n.className='can-toast';n.role='status';n.textContent=t;document.body.appendChild(n);setTimeout(()=>n.remove(),4500);}
 function dialogo(id,titulo,cuerpo,pie=''){estilos();$(id)?.remove();const d=document.createElement('dialog');d.id=id;d.className='can-dialog';d.setAttribute('aria-labelledby',id+'Encabezado');d.innerHTML=`<header class="can-modal-head"><h2 id="${id}Encabezado">${h(titulo)}</h2><button class="can-btn can-icono" type="button" data-cerrar aria-label="Cerrar">${icono('xmark')}</button></header><div class="can-modal-body">${cuerpo}</div>${pie?`<footer class="can-modal-foot">${pie}</footer>`:''}`;document.body.appendChild(d);d.querySelector('[data-cerrar]').onclick=()=>d.close();d.addEventListener('close',()=>d.remove(),{once:true});return d;}
@@ -361,16 +361,33 @@ function unidadesEnMesa(bloques){if(documentoAbierto?.tipo==='biblia')return con
 // La disposición solo afecta la mesa de lectura; no altera el texto ni la proyección.
 function actualizarVistaLetra(host){
   if(!host?.classList.contains('can-hoja-columnas')||!host.clientWidth||!host.clientHeight)return;
-  const estilo=getComputedStyle(host),espacio=8,ancho=host.clientWidth-parseFloat(estilo.paddingLeft)-parseFloat(estilo.paddingRight);
-  const fisico=Math.max(1,Math.floor((ancho+espacio)/(145+espacio))),izquierda=host.scrollLeft;
-  const ajustar=n=>{host.style.columnCount=String(n);host.style.columnWidth=Math.max(1,(ancho-espacio*(n-1))/n)+'px';};
-  ajustar(fisico);
-  const anchoCol=(ancho-espacio*(fisico-1))/fisico;
-  let usados=1;
-  const origen=host.getBoundingClientRect().left+parseFloat(estilo.paddingLeft)-host.scrollLeft;
-  for(const b of host.querySelectorAll('.can-bloque'))for(const r of b.getClientRects())usados=Math.max(usados,Math.floor(Math.max(0,r.left-origen+2)/(anchoCol+espacio))+1);
-  maxVistaLetra=Math.max(1,Math.min(fisico,usados));vistaLetra=Math.min(maxVistaLetra,Math.max(1,vistaLetra));
-  ajustar(vistaLetra);host.scrollLeft=izquierda;
+  const nodos=[...host.querySelectorAll('.can-bloque')];if(!nodos.length)return;
+  const viejo=host.querySelector('.can-columna-letra:last-child'),scroll=viejo?.scrollTop??host.scrollTop,activo=document.activeElement;
+  const fisico=Math.max(1,Math.floor((host.clientWidth+4)/149));
+  // Cada bloque es una unidad indivisible en la mesa. Medir con el ancho real.
+  const crear=()=>{const col=document.createElement('div');col.className='can-columna-letra';return col;};
+  const montar=n=>{
+    const cols=Array.from({length:n},crear);host.style.setProperty('--can-columnas-lectura',String(n));host.replaceChildren(...cols);
+    let i=0;
+    for(const nodo of nodos){
+      let col=cols[i];col.append(nodo);
+      if(i<n-1&&col.scrollHeight>col.clientHeight){
+        if(col.children.length===1){ // El bloque por sí solo no cabe: no dejar una columna vacía.
+          cols[n-1].append(nodo);i=n-1;
+        }else{cols[++i].append(nodo);if(i<n-1&&cols[i].scrollHeight>cols[i].clientHeight){cols[n-1].append(nodo);i=n-1;}}
+      }
+    }
+    return cols;
+  };
+  const limite=Math.min(fisico,nodos.length);
+  maxVistaLetra=1;
+  // El máximo depende de los bloques que realmente caben sin desbordar.
+  for(let n=2;n<=limite;n++){const cols=montar(n);if(cols.every(c=>c.children.length))maxVistaLetra=n;}
+  vistaLetra=Math.max(1,Math.min(vistaLetra,maxVistaLetra));
+  let cols=montar(vistaLetra);
+  while(vistaLetra>1&&cols.some(c=>!c.children.length)){vistaLetra--;cols=montar(vistaLetra);}
+  cols.at(-1).scrollTop=scroll;
+  if(activo&&host.contains(activo)&&document.activeElement!==activo)activo.focus({preventScroll:true});
   $('canVistaNumero').textContent=String(vistaLetra);$('canVistaMenos').disabled=vistaLetra===1;$('canVistaMas').disabled=vistaLetra>=maxVistaLetra;
 }
 function pintarClasesRapidas(host,bloques){
@@ -379,7 +396,7 @@ function pintarClasesRapidas(host,bloques){
   bloques.forEach((b,i)=>{const clave=b.tipoId||normalizar(b.rotulo);if(!grupos.has(clave))grupos.set(clave,{nombre:b.rotulo,indices:[]});grupos.get(clave).indices.push(i);});
   barra.innerHTML=[...grupos].map(([k,g])=>`<button type="button" data-clase-rapida="${h(k)}" aria-pressed="${k===claseLocalizada}">${h(g.nombre)}</button>`).join('');
   const marcar=()=>{host.querySelectorAll('[data-bloque]').forEach(b=>b.classList.toggle('can-clase-localizada',!!claseLocalizada&&!!grupos.get(claseLocalizada)?.indices.includes(Number(b.dataset.bloque))));barra.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.claseRapida===claseLocalizada)));};
-  barra.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.claseRapida;claseLocalizada=claseLocalizada===k?'':k;marcar();if(claseLocalizada){const n=host.querySelector('[data-bloque="'+grupos.get(k).indices[0]+'"]');if(n)host.scrollBy({left:n.getBoundingClientRect().left-host.getBoundingClientRect().left-8,behavior:'smooth'});}});
+  barra.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.claseRapida;claseLocalizada=claseLocalizada===k?'':k;marcar();if(claseLocalizada){const n=host.querySelector('[data-bloque="'+grupos.get(k).indices[0]+'"]');if(n)n.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});}});
   marcar();
 }
 // En Biblia una unidad de lectura equivale siempre a un versículo completo.
@@ -395,15 +412,15 @@ function pintarVersiculosMesa(host,bloques){
   host.onpointerup=null;
 }
 function pintarLetra(){
-  const host=$('canLetra');if(!host)return;const scroll=host.scrollTop,izquierda=host.scrollLeft,esCancion=documentoAbierto?.tipo==='cancion',multiple=esCancion;
-  host.classList.toggle('can-hoja-columnas',esCancion);host.classList.remove('can-hoja-biblia','can-biblia-doble');host.style.columnCount='';host.style.columnWidth='';
+  const host=$('canLetra');if(!host)return;const scroll=host.querySelector('.can-columna-letra:last-child')?.scrollTop??host.scrollTop,esCancion=documentoAbierto?.tipo==='cancion',multiple=esCancion;
+  host.classList.toggle('can-hoja-columnas',esCancion);host.classList.remove('can-hoja-biblia','can-biblia-doble');host.style.removeProperty('column-count');host.style.removeProperty('column-width');
   if($('canClasesRapidas'))$('canClasesRapidas').hidden=true;
   const enBiblia=vistaMesa==='biblia'||documentoAbierto?.tipo==='biblia',grupo=root.querySelector('.can-disposicion-letra');if(grupo)grupo.hidden=enBiblia;root.querySelectorAll('[data-modo]').forEach(b=>{b.hidden=enBiblia&&b.dataset.modo!=='parrafo';if(b.dataset.modo==='parrafo')b.textContent=enBiblia?'Versículo':'Párrafo';b.setAttribute('aria-pressed',String(b.dataset.modo===(enBiblia?'parrafo':modo)));});
   if(!documentoAbierto){$('canEditar').disabled=true;$('canLetraTitulo').textContent=vistaMesa==='biblia'?'Versículos':'Letra completa';$('canGuardarOrden').hidden=true;host.innerHTML='<div class="can-vacio"><strong>'+ (vistaMesa==='biblia'?'Elegí un capítulo':'Elegí una canción')+'</strong><p>El texto se abre completo acá.</p></div>';return;}
   $('canLetraTitulo').textContent=documentoAbierto.titulo;$('canEditar').hidden=!admin()||documentoAbierto.tipo!=='cancion';$('canEditar').disabled=!cancionAbierta;$('canGuardarOrden').hidden=!admin()||!cancionAbierta||!ordenLocal.has(cancionAbierta.id)||documentoAbierto.tipo!=='cancion';
   if(documentoAbierto.tipo==='cancion'&&cancionAbierta)documentoAbierto.bloques=bloquesCancion(cancionAbierta).map(b=>({...b,columnas:[{etiqueta:'',texto:b.texto}]}));
   const claves=new Set([...unidadesElegidas].map(i=>unidades[i]?.clave)),claveActual=unidades[unidadActual]?.clave,bloques=documentoAbierto.bloques;unidades=unidadesEnMesa(bloques);unidadesElegidas=new Set(unidades.flatMap((u,i)=>claves.has(u.clave)?[i]:[]));unidadActual=unidades.findIndex(u=>u.clave===claveActual);
-  $('canLetraAyuda').textContent=enBiblia?'Seleccioná un versículo completo. Ctrl + clic para seleccionar varios.':modo==='libre'?'Seleccioná palabras o renglones con el mouse o el dedo.':'Desplazá horizontalmente para ver más columnas. Ctrl+Z deshace el orden.';
+  $('canLetraAyuda').textContent=enBiblia?'Seleccioná un versículo completo. Ctrl + clic para seleccionar varios.':modo==='libre'?'Seleccioná palabras o renglones con el mouse o el dedo.':'Solo la última columna se desplaza. Ctrl+Z deshace el orden.';
   if(!bloques.length){host.innerHTML='<div class="can-vacio"><strong>Falta preparar la letra</strong><p>El archivo original está disponible en Originales.</p></div>';return;}
   if(documentoAbierto.tipo==='biblia'){pintarVersiculosMesa(host,bloques);host.scrollTop=scroll;pintarMarca();return;}
 
@@ -420,7 +437,7 @@ function pintarLetra(){
   host.querySelectorAll('[data-unidad]').forEach(b=>b.onclick=e=>{if(Date.now()<(root.__canFinArrastre||0))return;elegirUnidad(Number(b.dataset.unidad),e);});host.querySelectorAll('[data-mover]').forEach(b=>b.onclick=()=>moverBloque(Number(b.dataset.mover),Number(b.dataset.delta)));
   host.querySelectorAll('[draggable=true]').forEach(b=>{b.ondragstart=e=>{if((!multiple&&e.target.closest('button'))||modo==='libre'){e.preventDefault();return;}e.dataTransfer.setData('text/can-bloque',b.dataset.bloque);e.dataTransfer.effectAllowed='move';b.classList.add('can-arrastrando');};b.ondragend=()=>{root.__canFinArrastre=Date.now()+150;host.querySelectorAll('.can-arrastrando,.can-destino').forEach(n=>n.classList.remove('can-arrastrando','can-destino'));};b.ondragover=e=>{if(e.dataTransfer.types.includes('text/can-bloque')){e.preventDefault();b.classList.add('can-destino');}};b.ondragleave=()=>b.classList.remove('can-destino');b.ondrop=e=>{e.preventDefault();const i=Number(e.dataTransfer.getData('text/can-bloque')),j=Number(b.dataset.bloque);if(Number.isInteger(i)&&i!==j)moverBloque(i,j-i);};});
   host.onpointerup=()=>{if(modo!=='libre')return;requestAnimationFrame(()=>{const seleccionDOM=window.getSelection();if(!seleccionDOM?.rangeCount||!seleccionDOM.toString().trim())return;const rango=seleccionDOM.getRangeAt(0),columnas=new Map();let primero=null;host.querySelectorAll('[data-libre-bloque]').forEach(n=>{n.classList.remove('can-libre-elegido');if(!rango.intersectsNode(n))return;const parcial=rango.cloneRange();if(!n.contains(rango.startContainer))parcial.setStart(n,0);if(!n.contains(rango.endContainer))parcial.setEnd(n,n.childNodes.length);const texto=parcial.toString().trim();if(!texto)return;const bi=Number(n.dataset.libreBloque),ci=Number(n.dataset.libreCol),b=bloques[bi],etiqueta=b.columnas[ci].etiqueta;primero??={bi,ci,b};n.classList.add('can-libre-elegido');if(!columnas.has(etiqueta))columnas.set(etiqueta,[]);columnas.get(etiqueta).push(texto);});if(!primero)return;unidadesElegidas.clear();unidadActual=unidades.findIndex(u=>u.bloque===primero.bi&&u.columna===primero.ci);mostrarSeleccion([{rotulo:primero.b.rotulo,columnas:[...columnas].map(([etiqueta,textos])=>({etiqueta,texto:textos.join('\n\n')}))}]);});};
-  pintarMarca();pintarFragmentosSeleccion();pintarClasesRapidas(host,bloques);host.scrollLeft=izquierda;
+  pintarMarca();pintarClasesRapidas(host,bloques);pintarFragmentosSeleccion();const ultima=host.querySelector('.can-columna-letra:last-child');if(ultima)ultima.scrollTop=scroll;
 }
 function pintarFragmentosSeleccion(){
   const host=$('canLetra');$('canSeleccionLarga')?.remove();if(documentoAbierto?.tipo==='biblia')return;if(!documentoAbierto||!proyeccion||proyeccion.pantallas.length<2||proyeccion.documento?.titulo!==documentoAbierto.titulo){if(host)actualizarVistaLetra(host);return;}
@@ -533,7 +550,11 @@ export function pintarEscena(escena,estado){
   columnas.querySelectorAll('p').forEach(n=>{n.style.lineHeight=estado.interlinea;n.style.wordSpacing=((estado.espacio||0)/(estado.tamano||72))+'em';n.style.textShadow='0 .025em .06em #000c';});
   escena.querySelector('.can-pie').innerHTML=estado.tipo!=='biblia'&&estado.titulo?'<span class="can-texto-pantalla">'+h(estado.titulo)+'</span>':'';ajustarEscena(escena,estado);
 }
-export function ajustarEscena(escena,estado){if(!escena)return;const r=escena.getBoundingClientRect(),escala=Math.min(r.width/1600,r.height/900);escena.querySelector('.can-contenido').style.fontSize=(estado.tamano*escala)+'px';const color=/^#[\da-f]{6}$/i.test(estado.efectoColor||'')?estado.efectoColor:'#000000',rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)),op=limitar(estado.efectoOpacidad||0,0,1);escena.querySelectorAll('.can-texto-pantalla').forEach(n=>{n.style.backgroundColor=estado.efecto==='wrapper'&&op?'rgba('+rgb.join(',')+','+op+')':'transparent';n.style.padding=estado.efecto==='wrapper'&&op?'.06em .18em':'0';n.style.textShadow=estado.efecto==='luz'&&op?sombraIluminacionTexto({color,opacidad:op},escala*(estado.tamano/72)*(n.closest('.can-cita')?.38:n.closest('.can-version')?.30:n.closest('.can-pie')?.28:1)):'0 .025em .06em #000c';});}
+function luzProyeccion(color,op,escala){
+  const s=Math.max(.02,escala),rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)),rgba=a=>'rgba('+rgb.join(',')+','+Math.min(1,a)+')';
+  return [sombraIluminacionTexto({color,opacidad:Math.min(1,op*1.25)},s*1.65),`0 0 ${s*25}px ${rgba(op)}`,`0 0 ${s*48}px ${rgba(op*.9)}`,`0 0 ${s*72}px ${rgba(op*.55)}`].join(',');
+}
+export function ajustarEscena(escena,estado){if(!escena)return;const r=escena.getBoundingClientRect(),escala=Math.min(r.width/1600,r.height/900);escena.querySelector('.can-contenido').style.fontSize=(estado.tamano*escala)+'px';const color=/^#[\da-f]{6}$/i.test(estado.efectoColor||'')?estado.efectoColor:'#000000',rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)),op=limitar(estado.efectoOpacidad||0,0,1);escena.querySelectorAll('.can-texto-pantalla').forEach(n=>{n.style.backgroundColor=estado.efecto==='wrapper'&&op?'rgba('+rgb.join(',')+','+op+')':'transparent';n.style.padding=estado.efecto==='wrapper'&&op?'.06em .18em':'0';n.style.textShadow=estado.efecto==='luz'&&op?luzProyeccion(color,op,escala*(estado.tamano/72)*(n.closest('.can-cita')?.38:n.closest('.can-version')?.30:n.closest('.can-pie')?.28:1)):'0 .025em .06em #000c';});}
 function pintarControles(){
   if(!root||!proyeccion||!$('canVelo'))return;root.querySelectorAll('[data-modo]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.modo===(documentoAbierto?.tipo==='biblia'||vistaMesa==='biblia'?'parrafo':modo))));
   for(const [id,campo]of [['canTamano','tamano'],['canInterlinea','interlinea'],['canEspacio','espacio'],['canColor','color'],['canEfectoColor','efectoColor']])if($(id))$(id).value=campo==='interlinea'?String(interlineadoCorto(proyeccion[campo])):proyeccion[campo];

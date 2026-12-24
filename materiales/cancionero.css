@@ -107,11 +107,6 @@ html:has(body.can-telefono){height:100%;overflow:hidden}body.can-telefono{margin
 #canLetra.can-biblia-doble .can-verso-texto:last-child{border-left:1px solid #d5e4ef;padding-left:9px}
 @media(max-width:800px){#canLetra.can-hoja-biblia{padding:4px}#canLetra .can-biblia-versiones,#canLetra .can-verso-unidad{grid-template-columns:14px var(--can-verso-columnas);gap:5px;padding:6px 3px}#canLetra.can-biblia-doble .can-verso-texto:last-child{padding-left:5px}}
 
-/* La hoja fluye horizontalmente en nuevas columnas. */
-#canLetra.can-hoja-columnas{display:block;flex:1 1 0;min-height:0;height:0;column-fill:auto;column-gap:8px;overflow-x:auto;overflow-y:hidden;padding:8px;scrollbar-width:thin;column-rule:1px solid #d2e3ee}
-#canLetra.can-hoja-columnas .can-bloque{break-inside:avoid-column;margin:0 0 6px;padding:5px;border-radius:8px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
-#canLetra.can-hoja-columnas .can-bloque-textos{break-inside:auto}
-#canLetra.can-hoja-columnas .can-unidad{break-inside:avoid-column}
 .can-clases-rapidas{display:flex;flex:none;gap:4px;margin:3px 8px;padding:2px 0;overflow-x:auto;scrollbar-width:thin;white-space:nowrap}
 .can-clases-rapidas[hidden],.can-cita-controles[hidden]{display:none!important}
 .can-clases-rapidas button{font:600 11px/1.2 Arial;border:1px solid #d7cbe9;background:#faf6ff;color:#64547e;border-radius:9px;padding:4px 8px;cursor:pointer;flex:none}
@@ -123,3 +118,14 @@ html:has(body.can-telefono){height:100%;overflow:hidden}body.can-telefono{margin
 .can-dialog.can-fuentes-flotante[open]{position:fixed;inset:12vh 12px auto auto;margin:0;width:min(440px,46vw);max-height:74vh;z-index:99999;box-shadow:0 7px 30px #0003;resize:both}
 .can-fuentes-flotante .can-fonts{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 @media(max-width:800px){.can-dialog.can-fuentes-flotante[open]{inset:auto 6px 5px auto;width:min(95vw,440px);max-height:38vh}.can-cita-controles{gap:3px}.can-cita-controles select{padding:3px}}
+
+/* Columnas reales; el encabezado y el texto nunca se separan. */
+#canLetra.can-hoja-columnas{display:grid;grid-template-columns:repeat(var(--can-columnas-lectura,1),minmax(0,1fr));grid-template-rows:minmax(0,1fr);flex:1 1 0;height:0;min-height:0;overflow:hidden;gap:4px;padding:8px;column-count:auto;column-width:auto}
+#canLetra.can-hoja-columnas>.can-columna-letra{min-width:0;min-height:0;overflow:hidden;display:block;padding:4px;box-sizing:border-box}
+#canLetra.can-hoja-columnas>.can-columna-letra:last-child{overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable}
+#canLetra.can-hoja-columnas .can-bloque{break-inside:auto;margin:0 0 6px;padding:5px;border-radius:8px}
+#canLetra.can-hoja-columnas .can-bloque-head{min-height:0;margin:0 0 4px}
+#canLetra.can-hoja-columnas[style*="--can-columnas-lectura: 1"]>.can-columna-letra{border:0;background:transparent;padding:0}
+.can-editor-vista{display:flex;align-items:center;gap:4px;white-space:nowrap}.can-editor-vista .can-btn{padding:3px 7px;min-height:26px}.can-editor-vista output{min-width:16px;text-align:center;font-size:13px}
+.can-editor-clasificado .can-editor-columna textarea,.can-editor-clasificado .can-editor-columna .can-editor-resaltado{font-family:Arial,sans-serif!important;font-weight:700!important;font-size:var(--can-tamano-edicion,17px)!important;line-height:1.5!important;padding:11px!important;overflow-x:hidden}
+.can-editor-clasificado .can-editor-columna:not(:last-child) textarea{overflow-y:hidden}.can-editor-clasificado .can-editor-columna:last-child textarea{overflow-y:auto;scrollbar-gutter:stable}.can-editor-clasificado .can-editor-columna:last-child .can-editor-resaltado{scrollbar-gutter:stable}
