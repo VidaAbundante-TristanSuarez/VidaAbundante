@@ -4319,7 +4319,7 @@ async function devEsperarImagenesNodo(root, timeoutMs = 5000){
 }
 
 function devDibujarUnionSuaveFinal(ctx, W, y, fondoFase2){
-  suavizarUnionFondos(ctx, fondoFase2, {ancho:W, corte:y});
+  suavizarUnionFondos(ctx, fondoFase2, {ancho:W, corte:y, alto:22*W/1080});
 }
 
 

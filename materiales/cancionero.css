@@ -92,16 +92,7 @@ html:has(body.can-telefono){height:100%;overflow:hidden}body.can-telefono{margin
 .can-disposicion-letra button{border:1px solid #bfd5e5;border-radius:7px;padding:5px 7px;background:#fff;color:#31506e;min-width:24px;font-family:inherit;font-size:12px;font-weight:600;line-height:1.2;cursor:pointer}
 .can-disposicion-letra button[aria-pressed=true]{background:#c1e0ff;border-color:#6fa8d3;color:#123b61}
 .can-disposicion-letra button:disabled{opacity:.4;cursor:default}
-#canLetra.can-hoja-columnas{grid-template-columns:repeat(var(--can-columnas-lectura,4),minmax(0,1fr));overflow:hidden}
-#canLetra.can-hoja-columnas>.can-columna-letra{overflow:hidden;overflow-wrap:anywhere;min-width:0;min-height:0}
-#canLetra.can-hoja-columnas>.can-columna-letra:last-child{overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable}
 #canLetra.can-hoja-columnas .can-bloque{min-width:0;overflow-wrap:anywhere}
-#canLetra.can-hoja-mapa{overflow:auto;padding:9px}
-.can-mapa-bloques{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:6px;align-content:start}
-.can-mapa-bloque{min-width:0;text-align:left;border:1px solid #bdd4e7;border-radius:9px;background:#f8fcff;color:#183951;padding:8px;cursor:pointer;display:flex;flex-direction:column;gap:4px}
-.can-mapa-bloque small{font-weight:700;color:#416d8c;font-size:12px;overflow-wrap:anywhere}
-.can-mapa-bloque span{font-size:13px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
-.can-mapa-bloque:hover,.can-mapa-bloque:focus-visible{background:#d7ecff;border-color:#90b9da}
 
 /* Biblia: lectura independiente de la paginación de la pantalla de salida. */
 #cancioneroApp .can-modos button[hidden]{display:none!important}
@@ -115,3 +106,20 @@ html:has(body.can-telefono){height:100%;overflow:hidden}body.can-telefono{margin
 #canLetra .can-verso-texto{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
 #canLetra.can-biblia-doble .can-verso-texto:last-child{border-left:1px solid #d5e4ef;padding-left:9px}
 @media(max-width:800px){#canLetra.can-hoja-biblia{padding:4px}#canLetra .can-biblia-versiones,#canLetra .can-verso-unidad{grid-template-columns:14px var(--can-verso-columnas);gap:5px;padding:6px 3px}#canLetra.can-biblia-doble .can-verso-texto:last-child{padding-left:5px}}
+
+/* La hoja fluye horizontalmente en nuevas columnas. */
+#canLetra.can-hoja-columnas{display:block;flex:1 1 0;min-height:0;height:0;column-fill:auto;column-gap:8px;overflow-x:auto;overflow-y:hidden;padding:8px;scrollbar-width:thin;column-rule:1px solid #d2e3ee}
+#canLetra.can-hoja-columnas .can-bloque{break-inside:avoid-column;margin:0 0 6px;padding:5px;border-radius:8px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+#canLetra.can-hoja-columnas .can-bloque-textos{break-inside:auto}
+#canLetra.can-hoja-columnas .can-unidad{break-inside:avoid-column}
+.can-clases-rapidas{display:flex;flex:none;gap:4px;margin:3px 8px;padding:2px 0;overflow-x:auto;scrollbar-width:thin;white-space:nowrap}
+.can-clases-rapidas[hidden],.can-cita-controles[hidden]{display:none!important}
+.can-clases-rapidas button{font:600 11px/1.2 Arial;border:1px solid #d7cbe9;background:#faf6ff;color:#64547e;border-radius:9px;padding:4px 8px;cursor:pointer;flex:none}
+.can-clases-rapidas button[aria-pressed=true],.can-clases-rapidas button:hover{background:#eae0fb;border-color:#bda4e2}
+#canLetra .can-clase-localizada{background:#f0e8fc;border-color:#c6afe9}
+#canVistaNumero{min-width:15px;text-align:center;font-size:13px;color:#31506e;font-weight:600}
+.can-cita-controles{display:flex;align-items:center;gap:8px;font-size:12px;white-space:nowrap}.can-cita-controles select{border:1px solid #bed4e5;border-radius:8px;background:#fff;color:#31506e;padding:5px}
+.can-columnas.can-columnas-biblia-doble{position:relative}.can-columnas.can-columnas-biblia-doble:after{content:'';position:absolute;left:50%;top:2%;bottom:2%;width:2px;background:#ffffffa8;box-shadow:0 0 2px #0006;pointer-events:none}
+.can-dialog.can-fuentes-flotante[open]{position:fixed;inset:12vh 12px auto auto;margin:0;width:min(440px,46vw);max-height:74vh;z-index:99999;box-shadow:0 7px 30px #0003;resize:both}
+.can-fuentes-flotante .can-fonts{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+@media(max-width:800px){.can-dialog.can-fuentes-flotante[open]{inset:auto 6px 5px auto;width:min(95vw,440px);max-height:38vh}.can-cita-controles{gap:3px}.can-cita-controles select{padding:3px}}
