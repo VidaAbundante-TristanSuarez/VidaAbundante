@@ -1,5 +1,5 @@
 /* Vida Abundante: arranque, Biblias completas y recursos preparados del dispositivo. */
-const VERSION='20261224-14',APP_CACHE='vida-abundante-app-v14',MEDIOS_CACHE='vida-abundante-medios-v1';
+const VERSION='20261224-15',APP_CACHE='vida-abundante-app-v15',MEDIOS_CACHE='vida-abundante-medios-v1';
 const BASE=new URL('./',self.location.href),MANIFIESTO=new URL('sin-conexion-manifiesto.json',BASE).href;
 let preparacion;const pendientes=new Map();
 const local=u=>u.origin===BASE.origin&&u.pathname.startsWith(BASE.pathname);
@@ -8,7 +8,7 @@ const cdn=u=>['cdn.jsdelivr.net','cdnjs.cloudflare.com','fonts.googleapis.com','
 const medio=u=>u.hostname==='cdn.pixabay.com'||u.hostname==='pub-f0843badb1194dc79fd37b3a5526e273.r2.dev'||u.hostname==='subir-imagen-r2.vidaabundante-tristansuarez.workers.dev'&&u.searchParams.has('url');
 const estatico=u=>local(u)&&/\.(?:js|mjs|css|json|html|webmanifest|woff2?|ttf|png|jpe?g|webp|svg|ico)$/i.test(u.pathname);
 const avisar=async detalle=>{for(const c of await self.clients.matchAll({includeUncontrolled:true,type:'window'}))if(c.url.startsWith(BASE.href))c.postMessage({tipo:'va-sin-conexion',...detalle});};
-async function buscar(cache,request,flexible=false){return await cache.match(request)||flexible&&await cache.match(request,{ignoreSearch:true,ignoreVary:true})||null;}
+async function buscar(cache,request,flexible=false){return await cache.match(request)||flexible&&!new URL(typeof request==='string'?request:request.url,BASE).searchParams.has('v')&&await cache.match(request,{ignoreSearch:true,ignoreVary:true})||null;}
 async function guardar(cache,request,response){if(response?.ok&&response.status!==206){try{await cache.put(request,response.clone());}catch(e){await avisar({error:'No hay espacio suficiente para conservar todos los archivos sin conexión.'});throw e;}}return response;}
 function dependencias(texto,url,tipo){
   const urls=[];if(/javascript|ecmascript/.test(tipo)||/\.m?js(?:\?|$)/.test(url))for(const m of texto.matchAll(/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?)["']([^"']+)["']/g)){if(!/^(?:\.\.?\/|\/|https?:\/\/)/.test(m[1]))continue;try{const u=new URL(m[1],url);if(local(u)||cdn(u))urls.push(u.href);}catch{}}

@@ -18,9 +18,12 @@ import {
   update,
   remove,
   push,
-  runTransaction
+  runTransaction,
+  onValue as onValueFondosRed,
+  get as getFondosRed
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 import {onValue, get} from "../firebase-lecturas.js?v=20261222-11";
+import {leerLocal, guardarLocal} from "../sin-conexion-almacen.js?v=20261222-11";
 
 /* ================= EDICIONES - MÓDULO =================
    - Recursos > Ediciones administra.
@@ -140,7 +143,13 @@ const edFondosBase = {
 };
 
 let edFondosConfig = {};
-let edFondosEscuchaActiva = false;
+let edFondosEscuchaActiva = false, edFondosDesuscribir = null;
+let edFondosEstado = "cargando", edFondosRevision = 0, edFondosTurno = 0;
+let edFondosActualizando = null, edFondosReintento = null;
+const edFondosClavePublica = r => "fondos-publicos|" + r.toString();
+const edFondosSinRed = () => navigator.onLine === false || window.__VA_DB_SIN_RED__ === true;
+const edFondosObjeto = datos => datos === null || (typeof datos === "object" && !Array.isArray(datos));
+window.vaFondosEstado = () => edFondosEstado;
 let edFondosMostrarOcultos = false;
 
 function edFondosCategoriaValida(categoria = "") {
@@ -204,6 +213,8 @@ function edFondosConfigCategoria(categoria = "") {
 }
 
 function edFondosConstruirLista(categoria = "", incluirOcultos = false) {
+  // No presentar el catálogo base como si fuera el catálogo vigente.
+  if (edFondosEstado !== "actualizado" && edFondosEstado !== "local") return [];
   const cat = edFondosCategoriaValida(categoria);
   const base = edFondosBase[cat] || [];
   const config = edFondosConfigCategoria(cat);
@@ -403,32 +414,112 @@ function edPrecargarFondosNuevos() {
   }
 }
 
+// fondosGalerias es un catálogo público: su lectura no debe depender del UID
+// capturado antes de que Firebase Auth termine de restaurar la sesión.
+function edFondosAplicar(datos, origen) {
+  if (!edFondosObjeto(datos)) return false;
+  edFondosConfig = datos || {};
+  edFondosEstado = origen;
+  edFondosNotificar();
+  if (origen === "actualizado") edPrecargarFondosNuevos();
+  return true;
+}
+
+async function edFondosLeerCopia(r) {
+  if (!edFondosSinRed()) return;
+  const revision = edFondosRevision;
+  let copia = await leerLocal(edFondosClavePublica(r));
+  // Recuperar también la copia pública hecha por la versión anterior.
+  if (!copia) {
+    const uid = window.__FB?.auth?.currentUser?.uid || "";
+    const claves = [...new Set([uid, ""])].map(id => "lectura|" + id + "|" + r.toString());
+    const candidatas = (await Promise.all(claves.map(k => leerLocal(k).catch(() => undefined))))
+      .filter(x => x && edFondosObjeto(x.datos)).sort((a,b) => (b.fecha || 0) - (a.fecha || 0));
+    copia = candidatas[0];
+  }
+  if (!edFondosSinRed() || revision !== edFondosRevision) return;
+  if (edFondosEstado === "actualizado" || edFondosEstado === "local") {
+    edFondosEstado = "local"; edFondosNotificar(); return;
+  }
+  if (copia && edFondosObjeto(copia.datos)) {
+    edFondosAplicar(copia.datos, "local");
+  } else {
+    edFondosEstado = "sin-copia"; edFondosNotificar();
+  }
+}
+
+function edFondosRecibirRed(r, datos) {
+  if (!edFondosObjeto(datos)) return;
+  // Firebase puede emitir una copia de su propia memoria durante el arranque;
+  // no guardar un resultado vacío mientras la conexión todavía no está lista.
+  if (edFondosSinRed() || window.__VA_DB_CONECTADA__ !== true) return;
+  edFondosRevision++;
+  edFondosAplicar(datos, "actualizado");
+  guardarLocal(edFondosClavePublica(r), {datos, fecha: Date.now()})
+    .catch(error => console.warn("No pude conservar el catálogo de fondos sin conexión:", error));
+}
+
+function edFondosRefrescarRed(r) {
+  if (edFondosActualizando || edFondosSinRed() || window.__VA_DB_CONECTADA__ !== true) return;
+  const revision = edFondosRevision, turno = edFondosTurno;
+  const tarea = getFondosRed(r).then(snap => {
+    if (turno === edFondosTurno && revision === edFondosRevision) edFondosRecibirRed(r, snap.val());
+  }).catch(error => {
+    console.warn("No pude actualizar el catálogo de fondos:", error);
+    if (edFondosEstado !== "actualizado" && edFondosEstado !== "local") {
+      edFondosEstado = "error"; edFondosNotificar();
+    }
+  }).finally(() => { if (edFondosActualizando === tarea) edFondosActualizando = null; });
+  edFondosActualizando = tarea;
+}
+
 function edFondosIniciarEscucha(intento = 0) {
-  if (edFondosEscuchaActiva) return;
-
   const db = edDB();
-
   if (!db) {
-    if (intento < 120) {
-      setTimeout(() => edFondosIniciarEscucha(intento + 1), 500);
+    if (intento < 120 && !edFondosReintento) {
+      edFondosReintento = setTimeout(() => {edFondosReintento = null; edFondosIniciarEscucha(intento + 1);}, 500);
     }
     return;
   }
-
-  onValue(
-    ref(db, ED_FONDOS_RUTA),
-    (snap) => {
-      edFondosConfig = snap.val() || {};
-      edFondosNotificar();
-      edPrecargarFondosNuevos();
-    },
-    (error) => {
+  const r = ref(db, ED_FONDOS_RUTA);
+  if (!edFondosEscuchaActiva) {
+    edFondosEscuchaActiva = true;
+    const turno = ++edFondosTurno;
+    edFondosDesuscribir = onValueFondosRed(r, snap => {
+      if (turno !== edFondosTurno) return;
+      edFondosRecibirRed(r, snap.val());
+    }, error => {
+      if (turno !== edFondosTurno) return;
+      edFondosEscuchaActiva = false; edFondosDesuscribir = null;
+      edFondosTurno++;
       console.warn("No pude leer los fondos administrables:", error);
-    }
-  );
-
-  edFondosEscuchaActiva = true;
+      if (edFondosSinRed()) edFondosLeerCopia(r).catch(console.warn);
+      else if (edFondosEstado !== "actualizado" && edFondosEstado !== "local") {
+        edFondosEstado = "error"; edFondosNotificar();
+      }
+    });
+  }
+  if (edFondosSinRed()) edFondosLeerCopia(r).catch(console.warn);
+  else edFondosRefrescarRed(r);
 }
+
+function edFondosConexion() {
+  const db = edDB();
+  if (!db) return edFondosIniciarEscucha();
+  if (edFondosSinRed()) {
+    edFondosLeerCopia(ref(db, ED_FONDOS_RUTA)).catch(console.warn);
+  } else if (window.__VA_DB_CONECTADA__ === true) {
+    edFondosIniciarEscucha();
+  }
+}
+window.addEventListener("va-conexion-firebase", edFondosConexion);
+window.addEventListener("online", edFondosConexion);
+window.addEventListener("offline", edFondosConexion);
+window.addEventListener("va-permisos-actualizados", edFondosConexion);
+window.vaFondosReintentar = () => {
+  edFondosDesuscribir?.(); edFondosDesuscribir = null; edFondosEscuchaActiva = false;
+  edFondosTurno++; edFondosActualizando = null; edFondosIniciarEscucha();
+};
 
 function edFondosTomarPendientes() {
   const pendientes = window.__VA_FONDOS_BASE_PENDIENTE;
@@ -609,6 +700,14 @@ function edRenderGestorFondos() {
       </div>
     `;
 
+    return;
+  }
+
+  if (edFondosEstado !== "actualizado" && edFondosEstado !== "local") {
+    const mensaje = edFondosEstado === "sin-copia" ? "No hay un catálogo actualizado guardado en este dispositivo. Conectate a Internet." :
+      edFondosEstado === "error" ? "No se pudo consultar el catálogo de fondos de Firebase." : "Cargando los fondos actualizados…";
+    lista.innerHTML = '<div id="edVacio" role="status">' + edEscape(mensaje) +
+      ' <button type="button" onclick="vaFondosReintentar()">Reintentar</button></div>';
     return;
   }
 
