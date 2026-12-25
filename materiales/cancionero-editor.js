@@ -1,4 +1,4 @@
-import {montarHojaEditable} from './cancionero-hoja.js?v=20261225-16';
+import {montarHojaEditable} from './cancionero-hoja.js?v=20261225-17';
 import {catalogosCancionero,modeloDeCancion,modeloDesdeTexto,clasificarSeleccion,actualizarTextoModelo,sinClasificar,bloquesModelo,letraDesdeModelo,normalizarSelecciones,normalClase} from './cancionero-clasificacion.js?v=20261222-11';
 const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ico=n=>`<i class="fa-solid fa-${n}" aria-hidden="true"></i>`;
