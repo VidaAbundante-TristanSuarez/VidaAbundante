@@ -129,3 +129,8 @@ html:has(body.can-telefono){height:100%;overflow:hidden}body.can-telefono{margin
 .can-editor-vista{display:flex;align-items:center;gap:4px;white-space:nowrap}.can-editor-vista .can-btn{padding:3px 7px;min-height:26px}.can-editor-vista output{min-width:16px;text-align:center;font-size:13px}
 .can-editor-clasificado .can-editor-columna textarea,.can-editor-clasificado .can-editor-columna .can-editor-resaltado{font-family:Arial,sans-serif!important;font-weight:700!important;font-size:var(--can-tamano-edicion,17px)!important;line-height:1.5!important;padding:11px!important;overflow-x:hidden}
 .can-editor-clasificado .can-editor-columna:not(:last-child) textarea{overflow-y:hidden}.can-editor-clasificado .can-editor-columna:last-child textarea{overflow-y:auto;scrollbar-gutter:stable}.can-editor-clasificado .can-editor-columna:last-child .can-editor-resaltado{scrollbar-gutter:stable}
+
+/* El campo real de edición siempre conserva el foco y recibe el puntero. */
+#canEditorHoja .can-editor-columna{isolation:isolate}
+#canEditorHoja .can-editor-columna textarea{pointer-events:auto!important;user-select:text!important;-webkit-user-select:text!important;cursor:text;caret-color:#183951;z-index:2;position:relative}
+#canEditorHoja .can-editor-resaltado,#canEditorHoja .can-editor-resaltado *{pointer-events:none!important;user-select:none!important}
