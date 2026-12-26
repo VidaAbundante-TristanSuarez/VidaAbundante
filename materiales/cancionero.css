@@ -134,3 +134,17 @@ html:has(body.can-telefono){height:100%;overflow:hidden}body.can-telefono{margin
 #canEditorHoja .can-editor-columna{isolation:isolate}
 #canEditorHoja .can-editor-columna textarea{pointer-events:auto!important;user-select:text!important;-webkit-user-select:text!important;cursor:text;caret-color:#183951;z-index:2;position:relative}
 #canEditorHoja .can-editor-resaltado,#canEditorHoja .can-editor-resaltado *{pointer-events:none!important;user-select:none!important}
+
+/* Colores de clasificaciones y opciones redondas. */
+#canAdministrarClases .can-cat-fila>input[type=color],#canAdministrarClases .can-cat-alta>input[type=color]{flex:0 0 30px;width:30px;min-width:30px;height:30px;padding:2px;border:1px solid #a8bfd2;border-radius:50%;background:#fff;cursor:pointer}
+#canAdministrarClases input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+#canAdministrarClases input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
+#canAdministrarClases input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
+.can-clase-boton{color:var(--clase-tinta,#19334d)}
+#canDescargarDialogo .can-ajuste,#canDescargarDialogo .can-opcion,#canAdministrarClases .can-ajuste{align-items:center;cursor:pointer}
+#canDescargarDialogo input[type=checkbox],#canDescargarDialogo input[type=radio],#canAdministrarClases input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:0 0 22px;width:22px;height:22px;margin:0;border:1.5px solid #8daabd;border-radius:50%;background:#fff;display:inline-grid;place-content:center;cursor:pointer;vertical-align:middle;box-sizing:border-box}
+#canDescargarDialogo input[type=checkbox]:checked,#canAdministrarClases input[type=checkbox]:checked{background:#438cbe;border-color:#438cbe}
+#canDescargarDialogo input[type=checkbox]:checked::after,#canAdministrarClases input[type=checkbox]:checked::after{content:'';width:10px;height:5px;border-left:2px solid white;border-bottom:2px solid white;transform:translateY(-1px) rotate(-45deg)}
+#canDescargarDialogo input[type=radio]:checked{border-color:#438cbe}
+#canDescargarDialogo input[type=radio]:checked::after{content:'';width:12px;height:12px;border-radius:50%;background:#438cbe}
+#canDescargarDialogo input:focus-visible,#canAdministrarClases input:focus-visible{outline:2px solid #377eb0;outline-offset:2px}

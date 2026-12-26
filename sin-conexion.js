@@ -1,6 +1,6 @@
 import {leerLocal,guardarLocal,avisarAlmacenLocal,sinRed} from './sin-conexion-almacen.js?v=20261222-11';
 import {recursosLocales,quitarRecursoLocal,guardarRecursoLocal} from './sin-conexion-recursos.js?v=20261222-11';
-const BASE=new URL('./',import.meta.url),VERSION='20261225-19',CACHE_APP='vida-abundante-app-v19';
+const BASE=new URL('./',import.meta.url),VERSION='20261225-20',CACHE_APP='vida-abundante-app-v20';
 let registro,registrarWorker,preparando=false,ultimoEstado=null,ultimoError='',dialogo=null;
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const bytes=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.round(n/1024)+' KB';
@@ -23,7 +23,7 @@ async function pintar(){
 async function preparar({interaccion=false}={}){
   if(preparando)return;preparando=true;ultimoError='';pintar();
   try{if(sinRed())throw Error('Conectate para completar o actualizar la copia del dispositivo.');if(interaccion)await navigator.storage?.persist?.();const respuesta=await comunicar('VA_PREPARAR');ultimoEstado=respuesta.estado;
-    const can=await import('./materiales/cancionero.js?v=20261225-19');await window.vaOfflineCancionero?.preparar?.({originales:!!dialogo?.querySelector('[data-originales]')?.checked,progreso:t=>{if(dialogo?.open)dialogo.querySelector('[data-progreso]').textContent=t;}});
+    const can=await import('./materiales/cancionero.js?v=20261225-20');await window.vaOfflineCancionero?.preparar?.({originales:!!dialogo?.querySelector('[data-originales]')?.checked,progreso:t=>{if(dialogo?.open)dialogo.querySelector('[data-progreso]').textContent=t;}});
   }catch(e){ultimoError=e.message;}finally{preparando=false;pintar();}
 }
 async function abrir(){
