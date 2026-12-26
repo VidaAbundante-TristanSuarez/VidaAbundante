@@ -57,10 +57,34 @@ export function clasificarSeleccion(modelo,selecciones,tipo=null){
   }return {...modelo,rangos:rangosValidos(modelo.texto,rangos)};
 }
 export function actualizarTextoModelo(modelo,nuevoTexto){
-  const viejo=modelo.texto,nuevo=String(nuevoTexto).replace(/\r\n?/g,'\n');let a=0;while(a<viejo.length&&a<nuevo.length&&viejo[a]===nuevo[a])a++;let b=viejo.length,c=nuevo.length;while(b>a&&c>a&&viejo[b-1]===nuevo[c-1]){b--;c--;}
-  const delta=c-b,rangos=[];
-  for(const r of modelo.rangos){if(r.fin<=a)rangos.push({...r});else if(r.inicio>=b)rangos.push({...r,inicio:r.inicio+delta,fin:r.fin+delta});else{if(r.inicio<a)rangos.push({...r,fin:a,id:r.id+'a'});if(r.fin>b)rangos.push({...r,inicio:c,fin:r.fin+delta,id:r.id+'b'});}}
-  return {...modelo,texto:nuevo,rangos:rangosValidos(nuevo,rangos)};
+  const viejo=modelo.texto,nuevo=String(nuevoTexto).replace(/\r\n?/g,'\n');
+  if(viejo===nuevo)return modelo;
+  let a=0;while(a<viejo.length&&a<nuevo.length&&viejo[a]===nuevo[a])a++;
+  let b=viejo.length,c=nuevo.length;while(b>a&&c>a&&viejo[b-1]===nuevo[c-1]){b--;c--;}
+  const originales=rangosValidos(viejo,modelo.rangos),delta=c-b;
+  // Reunir solo segmentos del MISMO bloque, separados por espacios o saltos.
+  const compactar=(texto,lista)=>{
+    const res=[];for(const r of rangosValidos(texto,lista)){const p=res.at(-1);
+      if(p&&p.grupo===r.grupo&&p.tipoId===r.tipoId&&!texto.slice(p.fin,r.inicio).trim())p.fin=r.fin;else res.push({...r});
+    }return res;
+  };
+  const rangos=compactar(viejo,originales);
+  const tocados=rangos.filter(r=>r.inicio<b&&r.fin>a);
+  let dueño=null;
+  if(b>a){
+    if(tocados.length&&tocados.every(r=>r.grupo===tocados[0].grupo&&r.tipoId===tocados[0].tipoId)&&tocados[0].inicio<=a&&tocados.at(-1).fin>=b)dueño=tocados[0];
+  }else{
+    dueño=rangos.find(r=>r.inicio<a&&a<r.fin)||rangos.find(r=>r.fin===a)||rangos.find(r=>r.inicio===a)||null;
+  }
+  const salida=[];
+  for(const r of rangos){
+    if(r.fin<=a){salida.push({...r});continue;}
+    if(r.inicio>=b){salida.push({...r,inicio:r.inicio+delta,fin:r.fin+delta});continue;}
+    if(r.inicio<a)salida.push({...r,fin:a});
+    if(r.fin>b)salida.push({...r,inicio:c,fin:r.fin+delta});
+  }
+  if(dueño&&c>a)salida.push({...dueño,inicio:a,fin:c});
+  return {...modelo,texto:nuevo,rangos:compactar(nuevo,salida)};
 }
 export function sinClasificar(modelo){
   const resultado=[];let pos=0;
@@ -72,7 +96,7 @@ export function bloquesModelo(modelo,catalogos=catalogosCancionero(),{comentario
   if(pendientes)elementos.push(...sinClasificar(modelo).map(r=>({...r,id:'sin'+r.inicio,grupo:'sin'+r.inicio,rotulo:'Sin clasificar',comentario:false,tipoId:''})));
   elementos.sort((a,b)=>a.inicio-b.inicio);const salida=[];
   for(const r of elementos){if(r.comentario&&!comentarios)continue;const texto=modelo.texto.slice(r.inicio,r.fin).trim();if(!texto)continue;const previo=salida.at(-1);
-    if(previo&&previo.id===r.grupo&&previo.tipoId===r.tipoId){const separador=modelo.texto.slice(previo.hasta,r.inicio).includes('\n')?'\n':' ';previo.texto+=separador+texto;previo.hasta=r.fin;}
+    if(previo&&previo.id===r.grupo&&previo.tipoId===r.tipoId){previo.texto=modelo.texto.slice(previo.desde,r.fin).trim();previo.hasta=r.fin;}
     else salida.push({id:r.grupo,tipoId:r.tipoId,rotulo:r.rotulo,texto,comentario:r.comentario,desde:r.inicio,hasta:r.fin});
   }return salida;
 }

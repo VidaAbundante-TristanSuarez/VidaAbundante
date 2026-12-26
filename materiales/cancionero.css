@@ -160,3 +160,5 @@ html:has(body.can-telefono){height:100%;overflow:hidden}body.can-telefono{margin
 .can-repetir-bloque[aria-pressed=true]{background:#ede1fc;border-color:#c5b0e5;color:#664a86}
 .can-repeticion-marca{display:inline-block;font-weight:700;color:#775d9b;margin-left:4px;letter-spacing:1px}
 #canRepetirSeleccion[hidden]{display:none!important}
+
+#canAgruparRepeticiones{margin-left:4px;min-width:25px;font-weight:700}#canAgruparRepeticiones[aria-pressed=true]{background:#e9def9;border-color:#bda4df;color:#674d88}
