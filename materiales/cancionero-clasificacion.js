@@ -47,13 +47,13 @@ export function modeloDeCancion(c,catalogos=catalogosCancionero()){
 }
 export function normalizarSelecciones(selecciones,texto){
   const orden=[];for(const s of selecciones||[]){let a=Math.max(0,Math.min(texto.length,Number(s.inicio)||0)),b=Math.max(a,Math.min(texto.length,Number(s.fin)||0));while(a<b&&/\s/.test(texto[a]))a++;while(b>a&&/\s/.test(texto[b-1]))b--;if(b>a)orden.push({inicio:a,fin:b});}
-  orden.sort((a,b)=>a.inicio-b.inicio);const res=[];for(const r of orden){const p=res.at(-1);if(p&&r.inicio<=p.fin)p.fin=Math.max(p.fin,r.fin);else res.push({...r});}return res;
+  orden.sort((a,b)=>a.inicio-b.inicio);const res=[];for(const r of orden){const p=res.at(-1);if(p&&r.inicio<p.fin)p.fin=Math.max(p.fin,r.fin);else res.push({...r});}return res;
 }
 export function clasificarSeleccion(modelo,selecciones,tipo=null){
-  const elegido=normalizarSelecciones(selecciones,modelo.texto);let rangos=rangosValidos(modelo.texto,modelo.rangos);
+  const elegido=normalizarSelecciones(selecciones,modelo.texto);let rangos=rangosValidos(modelo.texto,modelo.rangos);const gruposUsados=new Set(rangos.flatMap(r=>[r.id,r.grupo]));
   for(const [indice,s]of elegido.entries()){
     rangos=rangos.flatMap(r=>{if(r.fin<=s.inicio||r.inicio>=s.fin)return [r];const partes=[];if(r.inicio<s.inicio)partes.push({...r,fin:s.inicio,id:r.id+'a'});if(r.fin>s.fin)partes.push({...r,inicio:s.fin,id:r.id+'b'});return partes;});
-    if(tipo){const id='u'+Date.now().toString(36)+'_'+indice+'_'+Math.random().toString(36).slice(2,8);rangos.push({...s,id,grupo:id,tipoId:tipo.id,nombre:tipo.nombre,comentario:!!tipo.comentario});}
+    if(tipo){const base='u'+Date.now().toString(36)+'_'+indice+'_'+Math.random().toString(36).slice(2,8);let id=base,n=0;while(gruposUsados.has(id))id=base+'_'+(++n);gruposUsados.add(id);rangos.push({...s,id,grupo:id,tipoId:tipo.id,nombre:tipo.nombre,comentario:!!tipo.comentario});}
   }return {...modelo,rangos:rangosValidos(modelo.texto,rangos)};
 }
 export function actualizarTextoModelo(modelo,nuevoTexto){
@@ -72,7 +72,7 @@ export function bloquesModelo(modelo,catalogos=catalogosCancionero(),{comentario
   if(pendientes)elementos.push(...sinClasificar(modelo).map(r=>({...r,id:'sin'+r.inicio,grupo:'sin'+r.inicio,rotulo:'Sin clasificar',comentario:false,tipoId:''})));
   elementos.sort((a,b)=>a.inicio-b.inicio);const salida=[];
   for(const r of elementos){if(r.comentario&&!comentarios)continue;const texto=modelo.texto.slice(r.inicio,r.fin).trim();if(!texto)continue;const previo=salida.at(-1);
-    if(previo&&previo.id===r.grupo){const separador=modelo.texto.slice(previo.hasta,r.inicio).includes('\n')?'\n':' ';previo.texto+=separador+texto;previo.hasta=r.fin;}
+    if(previo&&previo.id===r.grupo&&previo.tipoId===r.tipoId){const separador=modelo.texto.slice(previo.hasta,r.inicio).includes('\n')?'\n':' ';previo.texto+=separador+texto;previo.hasta=r.fin;}
     else salida.push({id:r.grupo,tipoId:r.tipoId,rotulo:r.rotulo,texto,comentario:r.comentario,desde:r.inicio,hasta:r.fin});
   }return salida;
 }

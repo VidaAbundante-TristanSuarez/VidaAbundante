@@ -1,8 +1,8 @@
 import {crearCancioneroLocal} from './cancionero-offline.js?v=20261222-11';
 import {sinRed,avisarAlmacenLocal} from '../sin-conexion-almacen.js?v=20261222-11';
 import {guardarRecursoLocal,recursosLocales} from '../sin-conexion-recursos.js?v=20261222-11';
-import {catalogosCancionero,modeloDesdeTexto,modeloDeCancion,bloquesDeCancion,bloquesModelo,letraDesdeModelo,unirModelos,trasladarComentarios} from './cancionero-clasificacion.js?v=20261222-11';
-import {abrirEditorClasificado,selectorCategoriaHTML,vincularSelectorCategoria,administrarCatalogo} from './cancionero-editor.js?v=20261225-17';
+import {catalogosCancionero,modeloDesdeTexto,modeloDeCancion,bloquesDeCancion,bloquesModelo,letraDesdeModelo,unirModelos,trasladarComentarios} from './cancionero-clasificacion.js?v=20261225-19';
+import {abrirEditorClasificado,selectorCategoriaHTML,vincularSelectorCategoria,administrarCatalogo} from './cancionero-editor.js?v=20261225-19';
 import {urlMedioR2} from '../medios-reproduccion.js?v=20261222-9';
 import {fuentesEditorImagen, montarOpcionesColorEditor} from '../imagen-editor.js?v=20261207-1';
 import {montarFondosProyeccion} from './cancionero-fondos.js?v=20261222-11';
@@ -488,12 +488,14 @@ export function lineasProyeccion(texto,ancho,medir){
   const resultado=[];
   for(const original of String(texto||'').split('\n')){
     if(!original.trim()){resultado.push('');continue;}
-    let linea='';for(const palabra of original.trim().split(/\s+/)){
+    const inicio=resultado.length;let linea='';for(const palabra of original.trim().split(/\s+/)){
       if(medir(linea?linea+' '+palabra:palabra)<=ancho){linea=linea?linea+' '+palabra:palabra;continue;}
       if(linea){resultado.push(linea);linea='';}
       if(medir(palabra)<=ancho){linea=palabra;continue;}
       for(const letra of palabra){if(linea&&medir(linea+letra)>ancho){resultado.push(linea);linea='';}linea+=letra;}
     }if(linea)resultado.push(linea);
+    // Evitar una última palabra aislada si cabe con palabras del renglón anterior.
+    if(resultado.length-inicio>1){const ultimo=resultado.length-1,anterior=resultado[ultimo-1].split(' ');if(!resultado[ultimo].includes(' ')&&anterior.length>=3){while(anterior.length>2&&medir(anterior.at(-1)+' '+resultado[ultimo])<=ancho){resultado[ultimo]=anterior.pop()+' '+resultado[ultimo];if(medir(resultado[ultimo])>=medir(anterior.join(' ')))break;}resultado[ultimo-1]=anterior.join(' ');}}
   }return resultado;
 }
 export function paginarPantallas(bloques,tamano=72,medir,opciones={}){
@@ -781,9 +783,16 @@ export function opcionesDescarga(p='seguidos'){
 export function lineasPDFCancion(cancion,tamano,ancho,medir,presentacion){
   const op=opcionesDescarga(presentacion),lineas=[],bloques=bloquesDeCancion(cancion,catalogos,{comentarios:op.comentarios});
   bloques.forEach((b,i)=>{
-    if(i)lineas.push({texto:'',alto:tamano*.6});
-    if(op.clasificacion&&b.tipoId)lineas.push({texto:b.rotulo,tamano:tamano*.76,alto:tamano*1.08,rotulo:true});
-    for(const linea of String(b.texto??'').split('\n'))lineas.push({texto:linea,tamano,alto:tamano*((op.acordes||op.renglones)?2.7:1.35),renglon:op.renglones,comentario:!!b.comentario,original:true});
+    const filas=String(b.texto??'').split('\n');
+    if(!filas.some(l=>l.trim()))return;
+    if(op.clasificacion&&b.tipoId)lineas.push({texto:b.rotulo,tamano:tamano*.76,alto:tamano*1.08,rotulo:true,bloque:i});
+    let espacio=false,hayLetra=false;
+    for(const linea of filas){
+      if(!linea.trim()){espacio=hayLetra;continue;}
+      if(espacio)lineas.push({texto:'',alto:tamano*.4,bloque:i,separador:true});
+      espacio=false;hayLetra=true;
+      lineas.push({texto:linea,tamano,alto:tamano*((op.acordes||op.renglones)?2.7:1.35),renglon:op.renglones,comentario:!!b.comentario,original:true,bloque:i});
+    }
   });return lineas;
 }
 export function planearPDFCancion(cancion,presentacion,medir){
@@ -793,22 +802,23 @@ export function planearPDFCancion(cancion,presentacion,medir){
     const ancho=horizontal?841.89:595.28,alto=horizontal?595.28:841.89,
       titulo=lineasProyeccion(cancion.titulo,ancho-2*margen,t=>medir(t,16,true)),arriba=margen+titulo.length*21+16+(categoria?18:0),abajo=alto-margen,
       anchoCol=(ancho-2*margen-gap*(columnas-1))/columnas,lineas=lineasPDFCancion(cancion,tamano,anchoCol,medir,op),paginas=[[]];
-    // Un renglón de la letra jamás se corta ni se reduce individualmente.
     if(lineas.some(l=>l.texto&&medir(l.texto,l.tamano,!!l.rotulo,!!l.comentario)>anchoCol-1))return null;
+    const grupos=[];
+    for(const l of lineas){
+      if(!grupos.length||grupos.at(-1).id!==l.bloque)grupos.push({id:l.bloque,lineas:[],alto:0});
+      const g=grupos.at(-1);g.lineas.push(l);g.alto+=l.alto;
+    }
+    if(grupos.some(g=>g.alto>abajo-arriba+1e-7))return null;
     let col=0,y=arriba;
     const pasar=()=>{col++;y=arriba;if(col===columnas){col=0;paginas.push([]);}};
-    lineas.forEach((l,i)=>{
-      // Los espacios escritos por el usuario son distintos del separador automático entre bloques.
-      if(!l.texto&&!l.original&&(y===arriba||y+l.alto>abajo))return;
-      const reserva=l.rotulo?l.alto+(lineas[i+1]?.alto||0):l.alto;
-      if(y+reserva>abajo&&y>arriba)pasar();
-      if(!l.texto&&!l.original&&y===arriba)return;
-      paginas.at(-1).push({...l,x:margen+col*(anchoCol+gap),y});y+=l.alto;
-    });
+    for(const g of grupos){
+      let espacio=y>arriba?tamano*.45:0;
+      if(y+espacio+g.alto>abajo+1e-7){pasar();espacio=0;}
+      y+=espacio;
+      for(const l of g.lineas){paginas.at(-1).push({...l,x:margen+col*(anchoCol+gap),y});y+=l.alto;}
+    }
     return {ancho,alto,tamano,columnas,anchoCol,titulo,categoria,arriba,paginas};
   };
-  // Primero legibilidad, luego menos columnas y orientación vertical cuando empatan.
-  // Con una página obligatoria se buscan también disposiciones de dos columnas y A4 apaisado.
   for(let tamano=16;tamano>=8;tamano-=.5){
     for(const horizontal of [false,true]){
       for(const columnas of (op.unaPagina?[1,2,3]:[1])){
@@ -817,7 +827,7 @@ export function planearPDFCancion(cancion,presentacion,medir){
       }
     }
   }
-  throw Error(op.unaPagina?'La letra no entra en una hoja con renglones completos y tamaño legible. Desmarcá «Una página por canción».':'Hay un renglón demasiado largo para A4 sin cortarlo. Revisá la letra.');
+  throw Error(op.unaPagina?'No entra en una hoja manteniendo todos los bloques y renglones completos. Desmarcá «Una página por canción».':'Un bloque o renglón es demasiado extenso para A4 sin dividirlo.');
 }
 async function* paginasRasterCanciones(lista,progreso,presentacion){
   const factor=3,c=document.createElement('canvas');c.width=Math.round(595.28*factor);c.height=Math.round(841.89*factor);const ctx=c.getContext('2d'),medir=(texto,tamano,bold,italic=false)=>{ctx.font=(italic?'italic ':'')+(bold?'700 ':'400 ')+tamano+'px Arial';return ctx.measureText(texto).width;};
@@ -870,7 +880,7 @@ export function crearTXTCanciones(lista,presentacion='seguidos'){
 }
 function abrirDescargas(fijas=null){
   const predeterminado=seleccion.size?'marcadas':cancionAbierta?'actual':'todas';
-  const d=dialogo('canDescargarDialogo',fijas?.length===1?'Descargar «'+tituloVisible(fijas[0])+'»':'Descargar canciones',`${fijas?'':`<label class="can-campo">Canciones<select id="canAlcanceDescarga">${seleccion.size?'<option value="marcadas">'+seleccion.size+' canciones marcadas</option>':''}${cancionAbierta?'<option value="actual">Canción abierta: '+h(cancionAbierta.titulo)+'</option>':''}${consulta?'<option value="busqueda">Todas las coincidencias de la búsqueda</option>':''}<option value="todas">Todo el cancionero</option></select></label>`}<strong>Formato</strong><div class="can-descarga-formatos">${[['pdf','PDF'],['png','PNG'],['txt','TXT']].map(([valor,nombre])=>`<label class="can-opcion"><input type="radio" name="canFormato" value="${valor}" ${valor==='pdf'?'checked':''}><span>${nombre}</span></label>`).join('')}</div><div class="can-opciones-descarga"><label class="can-ajuste"><input id="canDescComentarios" type="checkbox"> Incluir comentarios del cantante</label><label class="can-ajuste"><input id="canDescClasificacion" type="checkbox"> Mostrar clasificaciones</label><label class="can-ajuste"><input id="canDescAcordes" type="checkbox"> Dejar espacio para acordes</label><label class="can-ajuste" id="canDescRenglonesLabel"><input id="canDescRenglones" type="checkbox"> Imprimir con renglones para anotaciones</label><label class="can-ajuste" id="canDescUnaPaginaLabel"><input id="canDescUnaPagina" type="checkbox" checked> Una página por canción · máximo 16 puntos</label></div><p class="can-ayuda">PDF y PNG usan el mismo formato. Se respetan los renglones originales; se ajustan las columnas, el tamaño y, si conviene, la orientación A4. Si hay varias imágenes, se descargan juntas en un ZIP.</p>`,`<button class="can-btn can-principal" id="canConfirmarDescarga">${icono('download')} Descargar</button>`);
+  const d=dialogo('canDescargarDialogo',fijas?.length===1?'Descargar «'+tituloVisible(fijas[0])+'»':'Descargar canciones',`${fijas?'':`<label class="can-campo">Canciones<select id="canAlcanceDescarga">${seleccion.size?'<option value="marcadas">'+seleccion.size+' canciones marcadas</option>':''}${cancionAbierta?'<option value="actual">Canción abierta: '+h(cancionAbierta.titulo)+'</option>':''}${consulta?'<option value="busqueda">Todas las coincidencias de la búsqueda</option>':''}<option value="todas">Todo el cancionero</option></select></label>`}<strong>Formato</strong><div class="can-descarga-formatos">${[['pdf','PDF'],['png','PNG'],['txt','TXT']].map(([valor,nombre])=>`<label class="can-opcion"><input type="radio" name="canFormato" value="${valor}" ${valor==='pdf'?'checked':''}><span>${nombre}</span></label>`).join('')}</div><div class="can-opciones-descarga"><label class="can-ajuste"><input id="canDescComentarios" type="checkbox"> Incluir comentarios del cantante</label><label class="can-ajuste"><input id="canDescClasificacion" type="checkbox"> Mostrar clasificaciones</label><label class="can-ajuste"><input id="canDescAcordes" type="checkbox"> Dejar espacio para acordes</label><label class="can-ajuste" id="canDescRenglonesLabel"><input id="canDescRenglones" type="checkbox"> Imprimir con renglones para anotaciones</label><label class="can-ajuste" id="canDescUnaPaginaLabel"><input id="canDescUnaPagina" type="checkbox" checked> Una página por canción · máximo 16 puntos</label></div><p class="can-ayuda">PDF y PNG usan el mismo formato. Se mantienen completos los bloques y los renglones originales; se ajustan las columnas, el tamaño y la orientación A4. Si hay varias imágenes, se descargan juntas en un ZIP.</p>`,`<button class="can-btn can-principal" id="canConfirmarDescarga">${icono('download')} Descargar</button>`);
   if($('canAlcanceDescarga'))$('canAlcanceDescarga').value=predeterminado;
   d.querySelectorAll('[name=canFormato]').forEach(n=>n.onchange=()=>{const txt=d.querySelector('[name=canFormato]:checked').value==='txt';$('canDescUnaPaginaLabel').hidden=txt;$('canDescRenglonesLabel').hidden=txt;});
   $('canConfirmarDescarga').onclick=()=>{const a=$('canAlcanceDescarga')?.value,lista=fijas||(a==='actual'?[cancionAbierta]:a==='marcadas'?canciones.filter(c=>seleccion.has(c.id)):a==='busqueda'?cancionesVisibles():canciones.filter(c=>!c.archivada)),formato=d.querySelector('[name=canFormato]:checked').value,op={comentarios:$('canDescComentarios').checked,clasificacion:$('canDescClasificacion').checked,acordes:$('canDescAcordes').checked,renglones:formato!=='txt'&&$('canDescRenglones').checked,unaPagina:$('canDescUnaPagina').checked};d.close();exportar(formato,lista,op);};d.showModal();

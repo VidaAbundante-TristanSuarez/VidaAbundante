@@ -1,4 +1,4 @@
-import {repartirBloques} from './cancionero-clasificacion.js?v=20261222-11';
+import {repartirBloques} from './cancionero-clasificacion.js?v=20261225-19';
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function particionarTextoEditable(texto,cantidad=4,caracteres=38){
   const partes=[];let inicio=0;for(const m of texto.matchAll(/[\s\S]*?(?:\n[ \t]*\n+|$)/g)){if(!m[0])continue;partes.push({texto:m[0],inicio,fin:inicio+m[0].length});inicio+=m[0].length;}
