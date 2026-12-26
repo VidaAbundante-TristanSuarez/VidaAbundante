@@ -2,7 +2,7 @@ import {crearCancioneroLocal} from './cancionero-offline.js?v=20261222-11';
 import {sinRed,avisarAlmacenLocal} from '../sin-conexion-almacen.js?v=20261222-11';
 import {guardarRecursoLocal,recursosLocales} from '../sin-conexion-recursos.js?v=20261222-11';
 import {catalogosCancionero,modeloDesdeTexto,modeloDeCancion,bloquesDeCancion,bloquesModelo,letraDesdeModelo,unirModelos,trasladarComentarios} from './cancionero-clasificacion.js?v=20261225-19';
-import {abrirEditorClasificado,selectorCategoriaHTML,vincularSelectorCategoria,administrarCatalogo} from './cancionero-editor.js?v=20261225-20';
+import {abrirEditorClasificado,selectorCategoriaHTML,vincularSelectorCategoria,administrarCatalogo} from './cancionero-editor.js?v=20261225-21';
 import {urlMedioR2} from '../medios-reproduccion.js?v=20261222-9';
 import {fuentesEditorImagen, montarOpcionesColorEditor} from '../imagen-editor.js?v=20261207-1';
 import {montarFondosProyeccion} from './cancionero-fondos.js?v=20261222-11';
@@ -39,7 +39,7 @@ const cancioneroLocal=crearCancioneroLocal({uidActual:()=>window.__FB?.auth?.cur
 try{listadoComprimido=localStorage.getItem('va_can_lista_comprimida')==='1';}catch{}
 let remoto=null,remotoEnvio=null,remotoAplicando=false,alturaObserver=null,editando=false;
 const controlSolicitado=new URLSearchParams(location.search).get('controlProyector')||'';
-function estilos(){if($('can-estilos'))return;const l=document.createElement('link');l.id='can-estilos';l.rel='stylesheet';l.href=new URL('cancionero.css?v=20261225-20',RAIZ);document.head.appendChild(l);}
+function estilos(){if($('can-estilos'))return;const l=document.createElement('link');l.id='can-estilos';l.rel='stylesheet';l.href=new URL('cancionero.css?v=20261225-21',RAIZ);document.head.appendChild(l);}
 function aviso(t,error=false,host=$('canEstado')){if(host){host.textContent=t;host.dataset.error=String(error);}}
 function toast(t){document.querySelector('.can-toast')?.remove();const n=document.createElement('div');n.className='can-toast';n.role='status';n.textContent=t;document.body.appendChild(n);setTimeout(()=>n.remove(),4500);}
 function dialogo(id,titulo,cuerpo,pie=''){estilos();$(id)?.remove();const d=document.createElement('dialog');d.id=id;d.className='can-dialog';d.setAttribute('aria-labelledby',id+'Encabezado');d.innerHTML=`<header class="can-modal-head"><h2 id="${id}Encabezado">${h(titulo)}</h2><button class="can-btn can-icono" type="button" data-cerrar aria-label="Cerrar">${icono('xmark')}</button></header><div class="can-modal-body">${cuerpo}</div>${pie?`<footer class="can-modal-foot">${pie}</footer>`:''}`;document.body.appendChild(d);d.querySelector('[data-cerrar]').onclick=()=>d.close();d.addEventListener('close',()=>d.remove(),{once:true});return d;}
@@ -218,7 +218,16 @@ export function cancionesPorPaginas(paginas,archivos,unaPorHoja=true){
   const primero=paginas[0],modelo=unirModelos(paginas.map(p=>p.clasificacionLetra||modeloDesdeTexto(p.letra,catalogos)));
   return [{titulo:primero.titulo,letra:letraDesdeModelo(modelo,catalogos),clasificacionLetra:modelo,tituloSeparado:true,archivos:archivos.map(a=>{const {paginas,...resto}=a;return resto;})}];
 }
-function bloquesCancion(c){return ordenLocal.get(c.id)||bloquesDeCancion(c,catalogos);}
+// La versión histórica sigue siendo la de impresión. Proyección es independiente.
+export function cancionParaProyeccion(c){
+  const tieneModelo=c.clasificacionProyeccion?.version===1&&typeof c.clasificacionProyeccion.texto==='string';
+  return {...c,clasificacionLetra:tieneModelo?c.clasificacionProyeccion:c.clasificacionLetra,ordenBloques:tieneModelo?(c.ordenProyeccion||[]):c.ordenBloques};
+}
+export function bloquesParaProyeccion(c,cat){
+  const repetidos=new Set(Object.values(c.repeticionesProyeccion||{}));
+  return bloquesDeCancion(cancionParaProyeccion(c),cat).map(b=>({...b,repetirDos:repetidos.has(b.id)}));
+}
+function bloquesCancion(c){return ordenLocal.get(c.id)||bloquesParaProyeccion(c,catalogos);}
 function textoConBloques(bloques){return bloques.map(b=>`[${b.rotulo}]\n${b.texto}`).join('\n\n');}
 
 function aplicarCatalogo(datos){
@@ -426,7 +435,7 @@ function pintarLetra(){
 
   const htmlBloques=bloques.map((b,bi)=>{
     const indices=unidades.flatMap((u,i)=>u.bloque===bi?[i]:[]),esBiblia=documentoAbierto.tipo==='biblia',mover=admin()&&!esBiblia;
-    const cabecera=esBiblia?'':`<header class="can-bloque-head"><span>${h(b.rotulo)}</span>${mover?`<span title="Arrastrar bloque">${icono('grip-vertical')}</span><button data-mover="${bi}" data-delta="-1" aria-label="Subir ${h(b.rotulo)}">${icono('chevron-up')}</button><button data-mover="${bi}" data-delta="1" aria-label="Bajar ${h(b.rotulo)}">${icono('chevron-down')}</button>`:''}</header>`;
+    const cabecera=esBiblia?'':`<header class="can-bloque-head"><span>${h(b.rotulo)}${b.repetirDos?' <b class="can-repeticion-marca" title="Repetir dos veces">//</b>':''}</span>${mover?`<span title="Arrastrar bloque">${icono('grip-vertical')}</span><button data-mover="${bi}" data-delta="-1" aria-label="Subir ${h(b.rotulo)}">${icono('chevron-up')}</button><button data-mover="${bi}" data-delta="1" aria-label="Bajar ${h(b.rotulo)}">${icono('chevron-down')}</button>`:''}</header>`;
     const contenidoUnidad=(i,clase='')=>`<button type="button" class="can-unidad ${clase}" data-unidad="${i}" aria-pressed="${unidadesElegidas.has(i)}">${unidades[i].partes>1&&unidades[i].parte?'<small class="can-continuacion">Continuación</small>':''}${unidades[i].columnas.map(c=>`${c.etiqueta?`<span class="can-rotulo-version">${h(c.etiqueta)}</span><br>`:''}${h(c.texto)}`).join('<br><br>')}</button>`;
     let cuerpo='';if(modo==='libre')cuerpo=b.columnas.map((c,ci)=>`${c.etiqueta?`<div class="can-rotulo-version">${h(c.etiqueta)}</div>`:''}<div class="can-libres" data-libre-bloque="${bi}" data-libre-col="${ci}">${h(c.texto)}</div>`).join('');
     else if(modo==='parrafo')cuerpo=indices.map(i=>contenidoUnidad(i,'can-parrafo')).join('');
@@ -453,7 +462,7 @@ function moverBloque(i,delta){
 async function guardarOrdenCancion(){
   const c=cancionAbierta;if(!c||!admin()||!ordenLocal.has(c.id))return;
   const bloques=ordenLocal.get(c.id).map(b=>({...b}));
-  try{const respaldo=await preguntarRespaldo(c);if(respaldo===null)return;await guardarRegistro(c.id,datosConRespaldo(c,{ordenBloques:bloques.map(b=>b.id),clasificacionLetra:modeloDeCancion(c,catalogos),letra:letraDesdeModelo(modeloDeCancion(c,catalogos),catalogos),tituloSeparado:true,lecturaLimpia:10},respaldo),Number(c.actualizado||c.ts));ordenLocal.delete(c.id);pintarLetra();toast('Orden de bloques guardado.');}
+  try{const respaldo=await preguntarRespaldo(c);if(respaldo===null)return;await guardarRegistro(c.id,datosConRespaldo(c,{ordenProyeccion:bloques.map(b=>b.id),clasificacionProyeccion:modeloDeCancion(cancionParaProyeccion(c),catalogos)},respaldo),Number(c.actualizado||c.ts));ordenLocal.delete(c.id);pintarLetra();toast('Orden de bloques guardado.');}
   catch(e){aviso(e.message,true);}
 }
 function elegirUnidad(i,event={}){
@@ -675,7 +684,7 @@ async function abrirEditor(c=null,textoInicial='',opciones={}){
   if(!admin())return;editando=true;const existente=c?.id&&canciones.find(n=>n.id===c.id);if(c&&!c.actualizado&&!c.ts&&existente)c={...existente,...c,actualizado:existente.actualizado,ts:existente.ts};
   if(c&&!c.clasificacionLetra){try{c={...c,...await prepararModeloOriginal(c)};}catch{}}
   abrirEditorClasificado(c,{textoInicial,dialogo,obtenerCatalogos:()=>catalogos,guardarCatalogo,
-    guardar:async datos=>{const guardadaAntes=c&&Number.isFinite(Number(c.actualizado||c.ts)),respaldo=guardadaAntes?await preguntarRespaldo(c):false;if(respaldo===null)return null;const id=c?.id||'can_'+crypto.randomUUID().replace(/-/g,'');const guardada=await guardarRegistro(id,datosConRespaldo(c,{...datos,tipo:'cancionero',rama:'cancionero',archivos:archivosDe(c),archivada:!!c?.archivada,archivoOrigen:c?.archivoOrigen||'',ordenBloques:[]},respaldo),guardadaAntes?Number(c.actualizado||c.ts):null);ordenLocal.delete(id);return {...guardada,id};},
+    guardar:async datos=>{const guardadaAntes=c&&Number.isFinite(Number(c.actualizado||c.ts)),respaldo=guardadaAntes?await preguntarRespaldo(c):false;if(respaldo===null)return null;const id=c?.id||'can_'+crypto.randomUUID().replace(/-/g,'');const guardada=await guardarRegistro(id,datosConRespaldo(c,{...datos,tipo:'cancionero',rama:'cancionero',archivos:archivosDe(c),archivada:!!c?.archivada,archivoOrigen:c?.archivoOrigen||''},respaldo),guardadaAntes?Number(c.actualizado||c.ts):null);ordenLocal.delete(id);return {...guardada,id};},
     respaldos:usar=>abrirRespaldos(c,usar),archivar:async()=>{if(!confirm(c.archivada?'¿Restaurar esta canción?':'¿Mover esta canción a Papelera?'))return false;await guardarRegistro(c.id,{archivada:!c.archivada},Number(c.actualizado||c.ts));return true;},
     alCerrar:()=>{editando=false;},alGuardar:guardada=>{if(opciones.alGuardar)opciones.alGuardar(guardada);else abrirCancion(guardada);toast('Letra guardada.');},descargar:guardada=>abrirDescargas([guardada])});
 }
@@ -925,7 +934,7 @@ function abrirDescargas(fijas=null){
 }
 export function datosConRespaldo(cancion,datos,guardar,key='respaldo_'+Date.now()+'_'+crypto.randomUUID().slice(0,8)){
   if(!cancion||!guardar)return datos;
-  const copia={clasificacionLetra:cancion.clasificacionLetra||null,categoriaCancion:cancion.categoriaCancion||'',categoriaNombre:cancion.categoriaNombre||'',ordenBloques:cancion.ordenBloques||[],titulo:cancion.titulo||'',letra:cancion.letra||'',tituloSeparado:!!cancion.tituloSeparado,clasificar:cancion.clasificar!==false,archivos:archivosDe(cancion),fecha:Date.now()};
+  const copia={clasificacionLetra:cancion.clasificacionLetra||null,clasificacionProyeccion:cancion.clasificacionProyeccion||null,repeticionesProyeccion:cancion.repeticionesProyeccion||[],ordenProyeccion:cancion.ordenProyeccion||[],categoriaCancion:cancion.categoriaCancion||'',categoriaNombre:cancion.categoriaNombre||'',ordenBloques:cancion.ordenBloques||[],titulo:cancion.titulo||'',letra:cancion.letra||'',tituloSeparado:!!cancion.tituloSeparado,clasificar:cancion.clasificar!==false,archivos:archivosDe(cancion),fecha:Date.now()};
   return {...datos,respaldos:{...(cancion.respaldos||{}),[key]:copia}};
 }
 function preguntarRespaldo(c){return new Promise(resolve=>{const d=dialogo('canPreguntaRespaldo','Guardar edición',`<p>¿Querés conservar la versión actual de «${h(c.titulo)}» en <strong>Respaldos</strong> antes de guardar los cambios?</p>`,`<button class="can-btn" data-decision="volver">Volver</button><button class="can-btn" data-decision="sin">Guardar sin respaldo</button><button class="can-btn can-principal" data-decision="con">Guardar con respaldo</button>`);d.querySelectorAll('[data-decision]').forEach(b=>b.onclick=()=>{resolve(b.dataset.decision==='volver'?null:b.dataset.decision==='con');d.close();});d.addEventListener('close',()=>resolve(null),{once:true});d.showModal();});}

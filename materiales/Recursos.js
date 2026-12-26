@@ -115,7 +115,7 @@ if (!puedeVerRecursos) {
   if (ediciones) ediciones.style.display = (sub === "ediciones") ? "block" : "none";
   if (cancionero) cancionero.style.display = (sub === "cancionero") ? "block" : "none";
   if (sub === "cancionero") {
-    const modulo = await import('./cancionero.js?v=20261225-20');
+    const modulo = await import('./cancionero.js?v=20261225-21');
     await modulo.mostrarCancionero();
   }
 

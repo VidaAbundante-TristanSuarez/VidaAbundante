@@ -148,3 +148,15 @@ html:has(body.can-telefono){height:100%;overflow:hidden}body.can-telefono{margin
 #canDescargarDialogo input[type=radio]:checked{border-color:#438cbe}
 #canDescargarDialogo input[type=radio]:checked::after{content:'';width:12px;height:12px;border-radius:50%;background:#438cbe}
 #canDescargarDialogo input:focus-visible,#canAdministrarClases input:focus-visible{outline:2px solid #377eb0;outline-offset:2px}
+
+/* Edición independiente de proyección e impresión. */
+.can-editor-versiones{display:flex;align-items:center;gap:6px;margin:0 0 8px;flex:none;flex-wrap:wrap}
+.can-editor-versiones .can-btn{min-height:30px;padding:5px 13px;font-size:13px}
+.can-editor-versiones .can-btn[aria-pressed=true]{background:#d3e9fc;border-color:#8eb9d8;color:#163e60;font-weight:700}
+.can-editor-versiones small{font-size:12px;color:#627e94;margin-left:5px}
+.can-editor-bloque-rotulo{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.can-editor-bloque-rotulo small{font-size:12px;color:#6d8ca3}
+.can-repetir-bloque.can-btn{min-height:24px;padding:2px 7px;font-size:12px;border-radius:7px}
+.can-repetir-bloque[aria-pressed=true]{background:#ede1fc;border-color:#c5b0e5;color:#664a86}
+.can-repeticion-marca{display:inline-block;font-weight:700;color:#775d9b;margin-left:4px;letter-spacing:1px}
+#canRepetirSeleccion[hidden]{display:none!important}
