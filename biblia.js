@@ -3441,8 +3441,9 @@ function aplicarFiltrosBiblia({
   reconstruirCapitulosParaLibro(libro, capitulo);
   vaRefrescarFiltroVersiculo(versiculo);
   mostrarTexto({ irArriba: !versiculo, guardar: true });
-  if (versiculo) vaIrVersiculo(versiculo);
   cerrarFiltrosBiblia(false);
+  // La cita queda posicionada antes de permitir otro cambio de lectura.
+  if (versiculo) vaIrVersiculo(versiculo, versionActual, true);
 }
 
 // ================= CONTEXTO: AISLAR MODOS BIBLIA vs ABC =================
@@ -3755,7 +3756,7 @@ function actualizarTituloBiblia() {
 }
 
 // ================= ⭐ ANCLA EXACTA AL CAMBIAR VERSION =================
-function obtenerAnclaScrollBiblia() {
+function obtenerAnclaScrollBiblia(preferirElegido = false) {
   const barra = document.getElementById("barraTituloBiblia");
   const barraH = barra ? barra.offsetHeight : 0;
 
@@ -3765,9 +3766,16 @@ function obtenerAnclaScrollBiblia() {
   const selector = lecturaDobleBiblia ? `#texto .versiculo[data-version="${versionActual}"]` : "#texto .versiculo";
   const versos = Array.from(document.querySelectorAll(selector));
 
-  let elegido = null;
+  let elegido = preferirElegido
+    ? versos.find(el => {
+      if (el.dataset.id !== window.vaBibliaVersiculoElegido) return false;
+      const rect = el.getBoundingClientRect();
+      return rect.bottom > yReferencia && rect.top < window.innerHeight;
+    }) || null
+    : null;
 
   for (const el of versos) {
+    if (elegido) break;
     const rect = el.getBoundingClientRect();
 
     // primer versículo que toca o pasa el punto visible
@@ -18129,8 +18137,14 @@ window.vaToggleVersionLectura = version => {
     cargarDatosBiblia().then(ok => { if (ok) window.vaToggleVersionLectura(version); });
     return;
   }
+  // Si quedaron filtros sin aplicar, volver a la cita realmente visible.
+  if (document.getElementById('wrapFiltrosBiblia')?.classList.contains('abierto')) {
+    cerrarFiltrosBiblia(true);
+  }
   if (!lecturaDobleBiblia && version === versionActual) return;
-  const anchor = obtenerAnclaScrollBiblia();
+  const anchor = obtenerAnclaScrollBiblia(true);
+  const lugar = `${libroSel.value}_${capSel.value}`;
+  const versiculo = Number(document.getElementById('versiculoBiblia')?.value || 0);
   if (lecturaDobleBiblia) {
     lecturaDobleBiblia = false;
     versionActual = version === 'NTV' ? 'RV1960' : 'NTV';
@@ -18140,9 +18154,12 @@ window.vaToggleVersionLectura = version => {
   }
   bibliaData = versionActual === 'NTV' ? bibliaDataNTV : bibliaDataRV;
   try { localStorage.setItem('va_lectura_doble_v1', String(lecturaDobleBiblia)); } catch {}
+  vaRefrescarFiltroVersiculo(versiculo);
   mostrarTexto({guardar:true});
   if (modoImagen) actualizarPreview();
-  requestAnimationFrame(() => restaurarAnclaScrollBiblia(anchor));
+  // Restaurar en el mismo cambio de vista: no dejar un scroll pendiente
+  // que pueda desplazar una búsqueda nueva.
+  if (lugar === `${libroSel.value}_${capSel.value}`) restaurarAnclaScrollBiblia(anchor);
 };
 function vaPosicionarVersion(version, id) {
   if (version !== 'RV1960' && version !== 'NTV') return;
@@ -18181,13 +18198,21 @@ function vaRefrescarFiltroVersiculo(preferido=0){
   select.value=nums.includes(Number(preferido))?String(preferido):'0';
   vaPrepararSelectoresBiblia();
 }
-function vaIrVersiculo(numero,version=versionActual){
-  const id=`${libroSel.value}_${capSel.value}_${numero}`;
-  requestAnimationFrame(()=>{
-    const selector=lecturaDobleBiblia?`[data-version="${version}"]`:'';
-    const el=texto.querySelector(`.versiculo[data-id="${CSS.escape(id)}"]${selector}`);
-    if(el){el.scrollIntoView({block:'center',behavior:'smooth'});window.vaBibliaVersiculoElegido=id;}
-  });
+function vaIrVersiculo(numero, version = versionActual, inmediato = false) {
+  const lugar = `${libroSel.value}_${capSel.value}`;
+  const id = `${lugar}_${numero}`;
+  const ir = () => {
+    if (lugar !== `${libroSel.value}_${capSel.value}`) return;
+    const base = `.versiculo[data-id="${CSS.escape(id)}"]`;
+    const selector = lecturaDobleBiblia ? `[data-version="${version}"]` : '';
+    const el = texto.querySelector(base + selector) || texto.querySelector(base);
+    if (el) {
+      window.vaBibliaVersiculoElegido = id;
+      el.scrollIntoView({block: 'center', behavior: inmediato ? 'instant' : 'smooth'});
+    }
+  };
+  if (inmediato) ir();
+  else requestAnimationFrame(ir);
 }
 // Selectores compactos: los select originales conservan el estado de navegación.
 const vaSelectoresBiblia = new Map();
@@ -18294,7 +18319,11 @@ function vaPrepararSelectoresBiblia() {
       const el = lista.children[index];
       if (el) {
         input.setAttribute('aria-activedescendant', el.id);
-        el.scrollIntoView({block: 'nearest'});
+        // Desplazar sólo el listado, no la página ni el lector bíblico.
+        const opcionRect = el.getBoundingClientRect();
+        const listaRect = lista.getBoundingClientRect();
+        if (opcionRect.top < listaRect.top) lista.scrollTop += opcionRect.top - listaRect.top;
+        else if (opcionRect.bottom > listaRect.bottom) lista.scrollTop += opcionRect.bottom - listaRect.bottom;
       } else input.removeAttribute('aria-activedescendant');
     };
     const elegir = opcion => {
