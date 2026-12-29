@@ -5,10 +5,16 @@ const pesos=centavos=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'
 const puede=()=>!!window.__UID&&!!(window.__ES_ADMIN||window.__ES_COLABORADOR);
 const entradas=obj=>Object.entries(obj||{}).map(([id,it])=>({...it,id}));
 
+export function pagosVenta(v){
+  const total=Math.max(0,Math.round(cantidad(v.cantidad)*cantidad(v.precioCentavos)));
+  if(v.pagosCentavos){const efectivo=Math.max(0,Math.round(cantidad(v.pagosCentavos.efectivo))),transferencia=Math.max(0,Math.round(cantidad(v.pagosCentavos.transferencia))),otro=Math.max(0,Math.round(cantidad(v.pagosCentavos.otro)));return {efectivo,transferencia,otro,cobrado:Math.min(total,efectivo+transferencia+otro),pendiente:Math.max(0,total-efectivo-transferencia-otro)};}
+  const cobrado=v.pagado?total:0;return {efectivo:v.pago==='Efectivo'?cobrado:0,transferencia:v.pago==='Transferencia'?cobrado:0,otro:!['Efectivo','Transferencia'].includes(v.pago)?cobrado:0,cobrado,pendiente:total-cobrado};
+}
+function textoPagos(v){const p=pagosVenta(v);return [['Efectivo',p.efectivo],['Transferencia',p.transferencia],['Otro',p.otro],['Pendiente',p.pendiente]].filter(x=>x[1]>0).map(x=>x[0]+' '+pesos(x[1])).join(' · ')||'Sin importe';}
 export function resumenVentas(colecta={}){
   const ventas=entradas(colecta.ventas),gastos=entradas(colecta.gastos);
   const total=v=>Math.round(cantidad(v.cantidad)*cantidad(v.precioCentavos));
-  const vendido=ventas.reduce((s,v)=>s+total(v),0),cobrado=ventas.reduce((s,v)=>s+(v.pagado?total(v):0),0),costos=gastos.reduce((s,v)=>s+total(v),0);
+  const vendido=ventas.reduce((s,v)=>s+total(v),0),cobrado=ventas.reduce((s,v)=>s+pagosVenta(v).cobrado,0),costos=gastos.reduce((s,v)=>s+total(v),0);
   return {ventas,gastos,vendido,cobrado,pendiente:vendido-cobrado,costos,ganancia:vendido-costos,caja:cobrado-costos,unidades:ventas.reduce((s,v)=>s+cantidad(v.cantidad),0)};
 }
 export function resumenColecta(colecta={}){
@@ -31,7 +37,7 @@ export function csvColecta(colecta={}){
   for(const a of entradas(colecta.aportes)){const n=(colecta.necesidades||{})[a.necesidadId]||{};rows.push(['Aporte',n.concepto||'',a.nombre,'',a.cantidad,a.recibido,'','',n.unidad||'','','','',a.nota||'']);}
   for(const p of entradas(colecta.presupuestos))rows.push(['Presupuesto',p.concepto,'','','','','','','',p.cantidad,p.precioCentavos/100,Math.round(p.cantidad*p.precioCentavos)/100,[p.proveedor,p.nota].filter(Boolean).join(' · ')]);
   const v=resumenVentas(colecta);rows.push([],['Ventas','Producto','Cliente','Cantidad','Precio unitario ARS','Total ARS','Forma de pago','Cobrado','Entregado','Fecha','Detalle']);
-  for(const x of v.ventas)rows.push(['Venta',x.concepto,x.cliente,x.cantidad,x.precioCentavos/100,Math.round(x.cantidad*x.precioCentavos)/100,x.pago,x.pagado?'Sí':'No',x.entregado?'Sí':'No',x.fecha,x.nota]);
+  for(const x of v.ventas)rows.push(['Venta',x.concepto,x.cliente,x.cantidad,x.precioCentavos/100,Math.round(x.cantidad*x.precioCentavos)/100,textoPagos(x),pagosVenta(x).cobrado/100,x.entregado?'Sí':'No',x.fecha,x.nota]);
   for(const x of v.gastos)rows.push(['Gasto',x.concepto,'',x.cantidad,x.precioCentavos/100,Math.round(x.cantidad*x.precioCentavos)/100,'','','',x.fecha,x.nota]);
   rows.push(['Total vendido ARS',v.vendido/100],['Cobrado ARS',v.cobrado/100],['Pendiente ARS',v.pendiente/100],['Gastos reales ARS',v.costos/100],['Ganancia estimada ARS',v.ganancia/100],['Saldo cobrado menos gastos ARS',v.caja/100]);
   rows.push(['Total estimado ARS','','','','','','','','','','',resumen.totalCentavos/100]);
@@ -60,7 +66,7 @@ export function mensajeSugeridoColecta(colecta={},recordatorio=false){
   return `Buenas, hermanos, ¡Dios los bendiga! 🙏\n\nEstamos organizando «${titulo}».${objetivo?' Nuestro objetivo es '+objetivo+'.':''}\nLes compartimos el listado de lo que vamos a estar precisando. Sabemos que somos bendecidos al bendecir y ser de bendición.\n\nAgradecemos la oportunidad de compartir con ustedes el honor de aportar a la obra del Señor. ¡Gracias por acompañarnos con amor!`;
 }
 
-export function crearColectas({obtenerHermanos}){
+export function crearColectas({obtenerHermanos,crearContacto}){
   let cache={},actual='',escucha=null,uidEscucha='',estado='inicio',error='',modal=null,edicion=null,guardando=false;
   const cont=()=>document.getElementById('colectasApp');
   const api=()=>window.__FB_API||{};
@@ -86,7 +92,7 @@ export function crearColectas({obtenerHermanos}){
   function renderVentas(v){
     const tarjeta=(nombre,valor)=>'<div><strong>'+pesos(valor)+'</strong><span>'+nombre+'</span></div>';
     const total=x=>Math.round(cantidad(x.cantidad)*cantidad(x.precioCentavos));
-    return `<section class="colecta-seccion"><div class="colecta-seccion-head"><h4>Ventas y recaudación</h4><button type="button" onclick="vaColectaEditarFila('venta')">+ Venta</button><button type="button" onclick="vaColectaEditarFila('gasto')">+ Gasto real</button></div><div class="colecta-ventas-resumen">${tarjeta('Vendido',v.vendido)}${tarjeta('Cobrado',v.cobrado)}${tarjeta('Por cobrar',v.pendiente)}${tarjeta('Gastos reales',v.costos)}${tarjeta('Ganancia de ventas',v.ganancia)}${tarjeta('Saldo de caja',v.caja)}</div><div class="colecta-ventas-tablas"><section><h4>Ventas · ${formato(v.unidades)} unidades</h4>${tabla(['Fecha','Producto','Cliente','Cant.','Total','Pago','Entrega',''],v.ventas.map(x=>`<tr><td>${esc(x.fecha||'')}</td><td>${esc(x.concepto)}</td><td>${esc(x.cliente||'—')}</td><td>${formato(x.cantidad)}</td><td>${pesos(total(x))}</td><td>${esc(x.pago||'')} · ${x.pagado?'Cobrado':'Pendiente'}</td><td>${x.entregado?'Entregado':'Pendiente'}</td><td class="colecta-fila-acciones">${accion('venta',x.id,'ventas')}</td></tr>`),'Todavía no hay ventas.')}</section><section><h4>Gastos reales</h4>${tabla(['Concepto','Total',''],v.gastos.map(x=>`<tr><td>${esc(x.concepto)}<small>${esc(x.fecha||'')}</small></td><td>${pesos(total(x))}</td><td class="colecta-fila-acciones">${accion('gasto',x.id,'gastos')}</td></tr>`),'Todavía no hay gastos reales.')}</section></div></section>`;
+    return `<section class="colecta-seccion"><div class="colecta-seccion-head"><h4>Ventas y recaudación</h4><button type="button" onclick="vaColectaEditarFila('venta')">+ Venta</button><button type="button" onclick="vaColectaEditarFila('gasto')">+ Gasto real</button></div><div class="colecta-ventas-resumen">${tarjeta('Vendido',v.vendido)}${tarjeta('Cobrado',v.cobrado)}${tarjeta('Por cobrar',v.pendiente)}${tarjeta('Gastos reales',v.costos)}${tarjeta('Ganancia de ventas',v.ganancia)}${tarjeta('Saldo de caja',v.caja)}</div><div class="colecta-ventas-tablas"><section><h4>Ventas · ${formato(v.unidades)} unidades</h4>${tabla(['Fecha','Producto','Cliente','Cant.','Total','Pago','Entrega',''],v.ventas.map(x=>`<tr><td>${esc(x.fecha||'')}</td><td>${esc(x.concepto)}</td><td>${esc(x.cliente||'—')}</td><td>${formato(x.cantidad)}</td><td>${pesos(total(x))}</td><td>${esc(textoPagos(x))}</td><td>${x.entregado?'Entregado':'Pendiente'}</td><td class="colecta-fila-acciones">${accion('venta',x.id,'ventas')}</td></tr>`),'Todavía no hay ventas.')}</section><section><h4>Gastos reales</h4>${tabla(['Concepto','Total',''],v.gastos.map(x=>`<tr><td>${esc(x.concepto)}<small>${esc(x.fecha||'')}</small></td><td>${pesos(total(x))}</td><td class="colecta-fila-acciones">${accion('gasto',x.id,'gastos')}</td></tr>`),'Todavía no hay gastos reales.')}</section></div></section>`;
   }
   function clientesVentas(){
     const nombres=new Set();
@@ -112,13 +118,23 @@ export function crearColectas({obtenerHermanos}){
     const antiguo=id&&!hermanos.some(h=>h.id===id)?`<option value="${esc(id)}" selected>${esc(nombre||'Contacto no disponible')}</option>`:'';
     return `<option value="">${primeraOpcion}</option>`+antiguo+hermanos.map(h=>`<option value="${esc(h.id)}" ${h.id===id?'selected':''}>${esc(`${h.nombre||''} ${h.apellido||''}`.trim())}</option>`).join('');
   }
+  function opcionesContactosVenta(id='',nombre=''){
+    const hs=obtenerHermanos(),op=h=>'<option value="'+esc(h.id)+'" '+(h.id===id?'selected':'')+'>'+esc((h.nombre||'')+' '+(h.apellido||''))+'</option>';
+    return '<option value="">Sin asociar</option>'+(id&&!hs.some(h=>h.id===id)?'<option selected value="'+esc(id)+'">'+esc(nombre||'Contacto anterior')+'</option>':'')+['hermano','cliente'].map(t=>'<optgroup label="'+(t==='hermano'?'Hermanos':'Clientes')+'">'+hs.filter(h=>(h.tipoContacto||'hermano')===t).map(op).join('')+'</optgroup>').join('');
+  }
+  function conectarVenta(){
+    const form=modal.querySelector('form'),actualizar=()=>{const total=Math.round(cantidad(form.elements.cantidad.value)*Math.round(cantidad(form.elements.precio.value)*100)),cobrado=['efectivo','transferencia','otro'].reduce((s,n)=>s+Math.round(cantidad(form.elements[n].value)*100),0);form.querySelector('#colectaPendienteVenta').textContent=pesos(Math.max(0,total-cobrado));form.querySelector('#colectaTotalVenta').textContent='Total: '+pesos(total)+' · Cobrado: '+pesos(cobrado)+(cobrado>total?' (supera el total)':'');};
+    form.addEventListener('input',actualizar);actualizar();
+    const nuevo=form.querySelector('#colectaNuevoContacto');if(nuevo)nuevo.onclick=()=>{const panel=form.querySelector('#colectaContactoAlta');panel.hidden=!panel.hidden;};
+    const guardar=form.querySelector('#colectaContactoGuardar');guardar.onclick=async()=>{if(!crearContacto||guardar.disabled)return;try{guardar.disabled=true;const nuevo=await crearContacto({nombre:form.querySelector('#colectaContactoNombre').value.trim(),apellido:form.querySelector('#colectaContactoApellido').value.trim(),tipoContacto:form.querySelector('#colectaContactoTipo').value});form.elements.hermanoId.innerHTML=opcionesContactosVenta(nuevo.id);form.elements.hermanoId.value=nuevo.id;form.querySelector('#colectaContactoAlta').hidden=true;errorForm('');}catch(e){errorForm(e.message);}finally{guardar.disabled=false;}};
+  }
   function actualizarContactos(){
     if (!modal || modal.hidden) return;
     for (const select of modal.querySelectorAll('select[data-campo="asignadoId"], select[name="asignadoId"], select[name="hermanoId"]')) {
       const id = select.value;
       const nombre = select.selectedOptions[0]?.textContent;
       const primeraOpcion = select.name === 'hermanoId' ? 'Escribir un nombre' : 'Sin asignar';
-      select.innerHTML = opcionesHermanos(id, nombre, primeraOpcion);
+      select.innerHTML = edicion?.tipo==='venta'?opcionesContactosVenta(id,nombre):opcionesHermanos(id, nombre, primeraOpcion);
     }
   }
   function renderBorradores(){
@@ -177,7 +193,7 @@ export function crearColectas({obtenerHermanos}){
     asegurarModal();edicion={...datos,colectaId:datos.colectaId||actual,uid:window.__UID};
     if(datos.tipo==='colecta'){const originales=datos.id?(cache[datos.id]?.necesidades||{}):{};edicion.originalNecesidades=structuredClone(originales);edicion.necesidades=entradas(originales);}modal.__foco=document.activeElement;
     modal.innerHTML=`<div class="colecta-form-card"><div class="colectas-head"><h3 id="colectaFormTitulo">${titulo}</h3><button type="button" onclick="vaColectaCerrarForm()" aria-label="Cerrar formulario">×</button></div><form id="colectaForm" onsubmit="vaColectaGuardar(event)"><div class="colecta-form-scroll">${html}${datos.tipo==='colecta'?'<section class="colecta-necesidades-editor"><div class="colecta-seccion-head"><h4>Lista de necesidades</h4></div><div id="colectaNecesidadesBorrador"></div><button type="button" class="colecta-add-final" onclick="vaColectaAgregarBorrador()">+ Necesidad</button></section>':''}<p id="colectaFormError" class="colecta-error" role="alert"></p></div><div class="colecta-form-acciones"><button type="button" onclick="vaColectaCerrarForm()">Cancelar</button><button type="submit">Guardar</button></div></form></div>`;
-    if(datos.tipo==='colecta')renderBorradores();
+    if(datos.tipo==='colecta')renderBorradores();if(datos.tipo==='venta')conectarVenta();
     modal.hidden=false;document.body.classList.add('colecta-modal-abierto');modal.querySelector('input,select,textarea')?.focus();
   }
   function cerrar(){if(!modal||guardando)return;modal.hidden=true;document.body.classList.remove('colecta-modal-abierto');modal.__foco?.focus();}
@@ -213,7 +229,10 @@ export function crearColectas({obtenerHermanos}){
     if(tipo==='venta'||tipo==='gasto'){
       const hoy=new Date(),fecha=hoy.getFullYear()+'-'+String(hoy.getMonth()+1).padStart(2,'0')+'-'+String(hoy.getDate()).padStart(2,'0');
       html=input('fecha','Fecha',it.fecha||fecha,'date','required')+input('concepto',tipo==='venta'?'Producto o actividad':'Concepto del gasto',it.concepto||'','text','required maxlength="150"')+input('cantidad','Cantidad',it.cantidad||1,'number','min="0.01" step="any" required')+input('precio',tipo==='venta'?'Precio unitario (ARS)':'Costo unitario (ARS)',it.precioCentavos!=null?it.precioCentavos/100:'','number','min="0" step="0.01" required');
-      if(tipo==='venta')html+=`<label>Contacto existente (opcional)<select name="hermanoId" onchange="if(this.value)this.form.elements.cliente.value=this.selectedOptions[0].textContent">${opcionesHermanos(it.hermanoId,it.cliente,'Sin asociar')}</select></label><label>Cliente (opcional)<input name="cliente" value="${esc(it.cliente||'')}" list="colectaClientesVentas" maxlength="150"><datalist id="colectaClientesVentas">${clientesVentas().map(n=>'<option value="'+esc(n)+'"></option>').join('')}</datalist></label><label><input type="checkbox" name="guardarCliente" ${it.guardarCliente?'checked':''}> Recordar cliente para futuras ventas</label><label>Forma de pago<select name="pago">${['Efectivo','Transferencia','Otro','A definir'].map(p=>'<option '+((it.pago||'A definir')===p?'selected':'')+'>'+p+'</option>').join('')}</select></label><label><input type="checkbox" name="pagado" ${it.pagado?'checked':''}> Cobrado</label><label><input type="checkbox" name="entregado" ${it.entregado?'checked':''}> Entregado</label>`;
+      if(tipo==='venta'){
+        const p=pagosVenta(it),opciones=opcionesContactosVenta(it.hermanoId,it.cliente);
+        html+=`<label>Contacto (opcional)<div class="colecta-contacto-fila"><select name="hermanoId">${opciones}</select>${window.__ES_ADMIN?'<button type="button" id="colectaNuevoContacto">+ Contacto</button>':''}</div></label><div id="colectaContactoAlta" hidden><div class="colecta-pagos-grid"><label>Nombre<input id="colectaContactoNombre"></label><label>Apellido<input id="colectaContactoApellido"></label></div><label>Clasificación<select id="colectaContactoTipo"><option value="cliente">Cliente</option><option value="hermano">Hermano</option></select></label><button type="button" id="colectaContactoGuardar">Agregar contacto</button></div><fieldset class="colecta-pago-panel"><legend>Forma de pago</legend><div class="colecta-pagos-grid">${input('efectivo','Efectivo (ARS)',p.efectivo/100,'number','min="0" step="0.01"')}${input('transferencia','Transferencia (ARS)',p.transferencia/100,'number','min="0" step="0.01"')}${input('otro','Otro pago (ARS)',p.otro/100,'number','min="0" step="0.01"')}<label>Pendiente (ARS)<output id="colectaPendienteVenta"></output></label></div><strong id="colectaTotalVenta"></strong></fieldset><label class="colecta-check-line"><input type="checkbox" name="entregado" ${it.entregado?'checked':''}> Entregado</label>`;
+      }
       html+=input('nota','Observación',it.nota||'');
     }
     abrirForm((id?'Editar ':'Agregar ')+tipo,html,{tipo,id,grupo});
@@ -234,7 +253,7 @@ export function crearColectas({obtenerHermanos}){
         if(recibido<0||recibido>n){errorForm('Lo recibido debe estar entre cero y lo prometido.');return;}
         Object.assign(valor,{hermanoId:datos.hermanoId||'',nombre:datos.nombre.trim(),necesidadId:datos.necesidadId,recibido});
       }
-      if(ed.tipo==='venta'||ed.tipo==='gasto'){const precio=cantidad(datos.precio);if(!datos.concepto?.trim()||precio<0||!datos.fecha){errorForm('Completá el concepto, la fecha y el precio.');return;}Object.assign(valor,{concepto:datos.concepto.trim(),fecha:datos.fecha,precioCentavos:Math.round(precio*100)});if(ed.tipo==='venta')Object.assign(valor,{cliente:String(datos.cliente||'').trim(),hermanoId:datos.hermanoId||'',guardarCliente:!!datos.guardarCliente,pago:datos.pago||'A definir',pagado:!!datos.pagado,entregado:!!datos.entregado});}
+      if(ed.tipo==='venta'||ed.tipo==='gasto'){const precio=cantidad(datos.precio);if(!datos.concepto?.trim()||precio<0||!datos.fecha){errorForm('Completá el concepto, la fecha y el precio.');return;}Object.assign(valor,{concepto:datos.concepto.trim(),fecha:datos.fecha,precioCentavos:Math.round(precio*100)});if(ed.tipo==='venta'){const pagosCentavos=Object.fromEntries(['efectivo','transferencia','otro'].map(t=>[t,Math.round(cantidad(datos[t])*100)])),total=Math.round(n*valor.precioCentavos),cobrado=Object.values(pagosCentavos).reduce((a,b)=>a+b,0);if(Object.values(pagosCentavos).some(v=>v<0)||cobrado>total){errorForm('Los pagos no pueden superar el total.');return;}const anterior=cache[ed.colectaId]?.ventas?.[ed.id]||{};Object.assign(valor,{cliente:datos.hermanoId?nombreHermano(datos.hermanoId,anterior.cliente):(!anterior.hermanoId?anterior.cliente||'':''),hermanoId:datos.hermanoId||'',pagosCentavos,pago:'Desglosado',pagado:cobrado===total,entregado:!!datos.entregado});}}
       if(ed.tipo==='presupuesto'){const precio=cantidad(datos.precio);if(!datos.concepto.trim()||precio<0){errorForm('Revisá el concepto y el costo.');return;}Object.assign(valor,{concepto:datos.concepto.trim(),proveedor:datos.proveedor.trim(),precioCentavos:Math.round(precio*100)});}
     }
     if(ed.tipo==='colecta'){

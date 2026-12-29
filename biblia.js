@@ -8681,7 +8681,7 @@ window.toggleTema = () => {
   localStorage.setItem("modoOscuro", oscuro ? "1" : "0");
 
   // cambiar ícono
-  if (btn) btn.textContent = oscuro ? "☀️" : "🌙";
+  if (btn) btn.innerHTML = oscuro ? '<i class="fa-solid fa-sun"></i>' : '<i class="fa-solid fa-moon"></i>';
 
   // ✅ FIX: repintar colores de versículos YA MISMO
   mostrarTexto();
@@ -8699,7 +8699,7 @@ window.toggleTema = () => {
   if (oscuro) document.body.classList.add("oscuro");
 
   const btn = document.querySelector('#header button[onclick="toggleTema()"]');
-  if (btn) btn.textContent = oscuro ? "☀️" : "🌙";
+  if (btn) btn.innerHTML = oscuro ? '<i class="fa-solid fa-sun"></i>' : '<i class="fa-solid fa-moon"></i>';
 })();
 
 
@@ -17527,11 +17527,19 @@ const mostrarTextoBiblico =
   }
 }
 
+const vaModalColorKey=()=> 'va_color_modales_'+(window.__UID||'local');
+let vaModalColorDraft=null;
+function vaAplicarColorModales(color){
+  const root=document.documentElement;if(/^#[0-9a-f]{6}$/i.test(color||'')){root.style.setProperty('--va-modal-fondo',color);const v=color.slice(1).match(/../g).map(x=>parseInt(x,16));root.style.setProperty('--va-modal-tinta',v[0]*.299+v[1]*.587+v[2]*.114<135?'#ffffff':'#183449');root.dataset.modalPersonalizado='true';}else{root.style.removeProperty('--va-modal-fondo');root.style.removeProperty('--va-modal-tinta');delete root.dataset.modalPersonalizado;}
+}
+function vaCargarColorModales(){try{vaAplicarColorModales(localStorage.getItem(vaModalColorKey()));}catch{}}
+window.addEventListener('load',vaCargarColorModales);window.addEventListener('va-permisos-actualizados',vaCargarColorModales);
 window.abrirModalTema = () => {
   const modal = document.getElementById("modalTema");
   if (!modal) return;
 
   guardarBackupTemaActual();
+  try{vaModalColorDraft=localStorage.getItem(vaModalColorKey())||'';}catch{vaModalColorDraft='';}const picker=document.getElementById('vaColorModales');picker.value=vaModalColorDraft||'#f5faff';picker.oninput=()=>{vaModalColorDraft=picker.value;vaAplicarColorModales(vaModalColorDraft);};document.getElementById('vaRestaurarModales').onclick=()=>{vaModalColorDraft='';picker.value='#f5faff';vaAplicarColorModales('');};
 
   const seccion = getSeccionActualFondoKey();
   cargarDraftDesdeGuardado(seccion);
@@ -17575,6 +17583,7 @@ window.temaMostrarFondo = function(tipo) {
 };
 
 window.cerrarModalTema = () => {
+  vaModalColorDraft=null;vaCargarColorModales();
   const modal = document.getElementById("modalTema");
   if (modal) modal.style.display = "none";
 };
@@ -17652,6 +17661,7 @@ window.confirmarFondoTema = async () => {
       await guardarEstadoSeccionFirebase(seccion, estadoFinal);
     }
 
+    try{if(vaModalColorDraft)localStorage.setItem(vaModalColorKey(),vaModalColorDraft);else localStorage.removeItem(vaModalColorKey());}catch{}vaModalColorDraft=null;
     fondoTemaDraft = null;
     fondoTemaBackupAbrir = null;
 

@@ -1,5 +1,5 @@
 {
-  "version": "20261229-27",
+  "version": "20261229-28",
   "archivos": [
     {
       "url": "Compartidos.js",
@@ -400,7 +400,7 @@
       "obligatorio": true
     },
     {
-      "url": "styles.css?v=20261119-visibilidad-1",
+      "url": "styles.css?v=20261229-28",
       "obligatorio": true
     },
     {
@@ -428,7 +428,7 @@
       "obligatorio": true
     },
     {
-      "url": "./biblia.js?v=20261229-26",
+      "url": "./biblia.js?v=20261229-28",
       "obligatorio": true
     },
     {
@@ -440,7 +440,7 @@
       "obligatorio": true
     },
     {
-      "url": "sin-conexion.js?v=20261229-27",
+      "url": "sin-conexion.js?v=20261229-28",
       "obligatorio": true
     },
     {
@@ -456,7 +456,7 @@
       "obligatorio": true
     },
     {
-      "url": "materiales/Recursos.js?v=20261229-27",
+      "url": "materiales/Recursos.js?v=20261229-28",
       "obligatorio": true
     },
     {
@@ -464,7 +464,7 @@
       "obligatorio": true
     },
     {
-      "url": "materiales/cancionero.js?v=20261229-27",
+      "url": "materiales/cancionero.js?v=20261229-28",
       "obligatorio": true
     },
     {

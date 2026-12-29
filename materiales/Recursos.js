@@ -1,5 +1,5 @@
 import { crearMensajesHermanos } from './mensajes-hermanos.js?v=20261109-medios-1';
-import { crearColectas } from './colectas.js?v=20261229-25';
+import { crearColectas } from './colectas.js?v=20261229-28';
 import {
   getDatabase,
   ref,
@@ -115,7 +115,7 @@ if (!puedeVerRecursos) {
   if (ediciones) ediciones.style.display = (sub === "ediciones") ? "block" : "none";
   if (cancionero) cancionero.style.display = (sub === "cancionero") ? "block" : "none";
   if (sub === "cancionero") {
-    const modulo = await import('./cancionero.js?v=20261229-27');
+    const modulo = await import('./cancionero.js?v=20261229-28');
     await modulo.mostrarCancionero();
   }
 
@@ -1026,7 +1026,15 @@ let hermanosEscuchaActiva = false;
 let hermanosEstado = "cargando";
 let hermanosCache = [];
 let hermanoEditId = null;
-const hColectas = crearColectas({obtenerHermanos:()=>hermanosCache});
+const hColectas = crearColectas({obtenerHermanos:()=>hermanosCache,crearContacto:async datos=>{
+  if(!window.__ES_ADMIN)throw Error('Solo administradores pueden agregar contactos.');
+  const uid=window.__UID,db=window.__FB?.db;if(!uid||!db)throw Error('Sin conexión');
+  const data=hNormalizarRegistro({...datos,tokenPedido:hCrearTokenPedido(),creadoPor:uid,ts:Date.now()});
+  if(!data.nombre)throw Error('Completá el nombre.');
+  const destino=push(ref(db,'hermanos'));await set(destino,data);
+  if(window.__UID!==uid)throw Error('La sesión cambió.');
+  const nuevo={...data,id:destino.key};if(!hermanosCache.some(h=>h.id===nuevo.id))hermanosCache.push(nuevo);return nuevo;
+}});
 const hMensajeria = crearMensajesHermanos({obtenerHermanos:()=>hermanosCache,obtenerColectas:()=>hColectas.listar()});
 
 function hCrearTokenPedido() {
@@ -1459,6 +1467,7 @@ window.hEnviarPedidosSeleccionados = () => {
 
 function hNormalizarRegistro(data = {}) {
   return {
+    tipoContacto: data.tipoContacto==='cliente'?'cliente':'hermano',
     nombre: hValor(data.nombre),
     apellido: hValor(data.apellido),
     direccion: hValor(data.direccion),
@@ -2196,7 +2205,7 @@ ${window.__ES_ADMIN ? `
 
               <div class="hermano-form-campo">
                 <label for="hermanoNombre">Nombre</label>
-                <input id="hermanoNombre" type="text" required />
+                <input id="hermanoNombre" type="text" required /><label for="hermanoTipoContacto">Clasificación</label><select id="hermanoTipoContacto"><option value="hermano">Hermano</option><option value="cliente">Cliente</option></select>
               </div>
 
               <div class="hermano-form-campo">
@@ -2425,6 +2434,7 @@ window.abrirNuevoHermano = () => {
   }
 
   hermanoEditId = null;
+  if(document.getElementById('hermanoTipoContacto'))document.getElementById('hermanoTipoContacto').value='hermano';
 
   const titulo = document.getElementById("tituloModalHermano");
   const modal = document.getElementById("modalHermano");
@@ -2445,6 +2455,7 @@ window.editarHermano = (id) => {
   if (!item) return;
 
   hermanoEditId = id;
+  if(document.getElementById('hermanoTipoContacto'))document.getElementById('hermanoTipoContacto').value=item.tipoContacto||'hermano';
 
   const titulo = document.getElementById("tituloModalHermano");
   const modal = document.getElementById("modalHermano");
@@ -2504,6 +2515,7 @@ window.guardarHermano = async (e) => {
   : null;
 
   const data = hNormalizarRegistro({
+tipoContacto: document.getElementById('hermanoTipoContacto')?.value,
 nombre: document.getElementById("hermanoNombre")?.value,
 apellido: document.getElementById("hermanoApellido")?.value,
 telefono: document.getElementById("hermanoTelefono")?.value,

@@ -40,7 +40,7 @@ const cancioneroLocal=crearCancioneroLocal({uidActual:()=>window.__FB?.auth?.cur
 try{listadoComprimido=localStorage.getItem('va_can_lista_comprimida')==='1';}catch{}
 let remoto=null,remotoEnvio=null,remotoAplicando=false,alturaObserver=null,editando=false;
 const controlSolicitado=new URLSearchParams(location.search).get('controlProyector')||'';
-function estilos(){if($('can-estilos'))return;const l=document.createElement('link');l.id='can-estilos';l.rel='stylesheet';l.href=new URL('cancionero.css?v=20261229-27',RAIZ);document.head.appendChild(l);}
+function estilos(){if($('can-estilos'))return;const l=document.createElement('link');l.id='can-estilos';l.rel='stylesheet';l.href=new URL('cancionero.css?v=20261229-28',RAIZ);document.head.appendChild(l);}
 function aviso(t,error=false,host=$('canEstado')){if(host){host.textContent=t;host.dataset.error=String(error);}}
 function toast(t){document.querySelector('.can-toast')?.remove();const n=document.createElement('div');n.className='can-toast';n.role='status';n.textContent=t;document.body.appendChild(n);setTimeout(()=>n.remove(),4500);}
 function dialogo(id,titulo,cuerpo,pie=''){estilos();$(id)?.remove();const d=document.createElement('dialog');d.id=id;d.className='can-dialog';d.setAttribute('aria-labelledby',id+'Encabezado');d.innerHTML=`<header class="can-modal-head"><h2 id="${id}Encabezado">${h(titulo)}</h2><button class="can-btn can-icono" type="button" data-cerrar aria-label="Cerrar">${icono('xmark')}</button></header><div class="can-modal-body">${cuerpo}</div>${pie?`<footer class="can-modal-foot">${pie}</footer>`:''}`;document.body.appendChild(d);d.querySelector('[data-cerrar]').onclick=()=>d.close();d.addEventListener('close',()=>d.remove(),{once:true});return d;}
@@ -404,14 +404,21 @@ function administrarContenido(){
 }
 function videoDisponible(c){try{return contenidoLocales.has(urlRecursoLocal(c.url));}catch{return false;}}
 async function actualizarLocalesContenido(){const uid=window.__UID;try{const lista=await recursosLocales();if(uid!==window.__UID)return;contenidoLocales=new Set(lista.map(r=>r.url));if(vistaMesa==='contenido'){pintarCatalogo();pintarLetra();}}catch(e){aviso(e.message,true);}}
+function menuContenido(clases){
+  const d=dialogo('canMenuVideos',clases?'Clasificaciones':'Ordenar videos','<div class="can-video-menu-lista"></div>',clases&&admin()?'<button class="can-btn can-principal" id="canAdministrarVideo">Administrar clasificaciones</button>':'');
+  const items=clases?[['','Todas'],...Object.entries(categoriasContenido()).filter(([,c])=>!c.archivada).map(([id,c])=>[id,c.nombre])]:[['titulo','Por nombre'],['fecha','Más recientes'],['categoria','Por clasificación']];
+  d.querySelector('.can-video-menu-lista').innerHTML=items.map(([id,nombre])=>'<button class="can-btn" data-opcion="'+h(id)+'" aria-pressed="'+String(id===(clases?contenidoCategoria:contenidoOrden))+'">'+h(nombre)+'</button>').join('');
+  d.querySelectorAll('[data-opcion]').forEach(b=>b.onclick=()=>{if(clases)contenidoCategoria=b.dataset.opcion;else contenidoOrden=b.dataset.opcion;d.close();pintarCatalogo();});
+  if($('canAdministrarVideo'))$('canAdministrarVideo').onclick=()=>{d.close();administrarContenido();};d.showModal();
+}
 function pintarCatalogoContenido(){
   const host=$('canLista');$('canCatalogoTitulo').textContent='Videos';
   const lista=contenidoLista.filter(c=>(!contenidoCategoria||categoriaDeVideo(c)===contenidoCategoria)&&(!contenidoConsulta||normalizar(c.titulo+' '+nombreCategoriaVideo(c)).includes(normalizar(contenidoConsulta))));
   lista.sort((a,b)=>contenidoOrden==='fecha'?Number(b.ts||0)-Number(a.ts||0):contenidoOrden==='categoria'?nombreCategoriaVideo(a).localeCompare(nombreCategoriaVideo(b),'es')||a.titulo.localeCompare(b.titulo,'es'):a.titulo.localeCompare(b.titulo,'es'));
   $('canCoincidencias').textContent=lista.length+' videos';
-  host.innerHTML='<div class="can-video-herramientas">'+(admin()?'<button class="can-btn can-principal" id="canSubirVideo">+ Subir video</button><button class="can-btn" id="canAdministrarVideo">Clasificaciones</button>':'')+'<select id="canFiltroVideo" aria-label="Filtrar clasificación"><option value="">Todas las clasificaciones</option>'+Object.entries(categoriasContenido()).filter(([,c])=>!c.archivada).map(([id,c])=>'<option value="'+h(id)+'">'+h(c.nombre)+'</option>').join('')+'</select><select id="canOrdenVideo" aria-label="Orden de videos"><option value="titulo">Por nombre</option><option value="fecha">Más recientes</option><option value="categoria">Por clasificación</option></select></div>'+lista.map(c=>'<article class="can-contenido-fila"><button class="can-item" data-video-contenido="'+h(c.id)+'" aria-current="'+(contenidoActual?.id===c.id)+'"><strong>'+h(c.titulo)+'</strong><small>'+h(nombreCategoriaVideo(c))+' · '+(c.origenEdicion?'Ediciones · ':'')+(videoDisponible(c)?'Sin conexión':'En línea')+'</small></button></article>').join('')+(lista.length?'':'<div class="can-vacio">No hay videos para mostrar.</div>');
-  $('canFiltroVideo').value=contenidoCategoria;$('canFiltroVideo').onchange=e=>{contenidoCategoria=e.target.value;pintarCatalogo();};$('canOrdenVideo').value=contenidoOrden;$('canOrdenVideo').onchange=e=>{contenidoOrden=e.target.value;pintarCatalogo();};
-  if($('canSubirVideo'))$('canSubirVideo').onclick=abrirSubidaContenido;if($('canAdministrarVideo'))$('canAdministrarVideo').onclick=administrarContenido;
+  host.innerHTML='<div class="can-video-herramientas">'+(admin()?'<button class="can-btn can-principal" id="canSubirVideo">+ Subir video</button>':'')+'<button class="can-btn can-icono" id="canOrdenVideo" aria-label="Ordenar videos" title="Ordenar videos">'+icono('arrow-up-wide-short')+'</button><button class="can-btn can-icono" id="canFiltroVideo" aria-label="Clasificaciones" title="Clasificaciones">'+icono('list')+'</button></div>'+lista.map(c=>'<article class="can-contenido-fila"><button class="can-item" data-video-contenido="'+h(c.id)+'" aria-current="'+(contenidoActual?.id===c.id)+'"><strong>'+h(c.titulo)+'</strong><small>'+h(nombreCategoriaVideo(c))+' · '+(c.origenEdicion?'Ediciones · ':'')+(videoDisponible(c)?'Sin conexión':'En línea')+'</small></button></article>').join('')+(lista.length?'':'<div class="can-vacio">No hay videos para mostrar.</div>');
+  $('canOrdenVideo').onclick=()=>menuContenido(false);$('canFiltroVideo').onclick=()=>menuContenido(true);
+  if($('canSubirVideo'))$('canSubirVideo').onclick=abrirSubidaContenido;
   host.querySelectorAll('[data-video-contenido]').forEach(b=>b.onclick=()=>{contenidoActual=contenidoLista.find(c=>c.id===b.dataset.videoContenido);pintarCatalogo();pintarLetra();});
 }
 function pintarDetalleContenido(){
