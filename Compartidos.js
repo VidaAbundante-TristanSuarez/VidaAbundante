@@ -7,8 +7,12 @@ import { normalizarUrlImagen, prepararCargaImagenes, urlMiniaturaImagen } from '
 import {
   ref,
   set,
-  remove
+  remove,
+  onValue as onValueRed
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import {leerLocal,guardarLocal,borrarLocal,sinRed} from "./sin-conexion-almacen.js?v=20261222-11";
+import {snapshotLocal} from "./sin-conexion-lecturas.js?v=20261222-11";
 import {onValue} from "./firebase-lecturas.js?v=20261222-11";
 
 /* ================= COMPARTIDOS - FEED ================= */
@@ -33,6 +37,7 @@ let compartidosDescargadosUid = null;
 
 let compartidosDevocionalesCache = [];
 let compartidosDevocionalesEscuchaActiva = false;
+const compErroresFeed=new Map();
 
 let compartidosSubidosCache = [];
 let compartidosSubidosEscuchaActiva = false;
@@ -840,6 +845,7 @@ function compEstaCargandoFeed() {
     return !compEdicionesListo && !hayFlyers;
   }
   if (compFiltroActual === "agenda") return !compSubidosListo;
+  if (compFiltroActual === "devocionales") return !compDevocionalesListo;
   if (compFiltroActual === "todo" && (
     compartidosEdicionesCache.length || compartidosCache.length ||
     compartidosDevocionalesCache.length || compartidosSubidosCache.length
@@ -1510,13 +1516,39 @@ function compFlattenCompartidos(val = {}) {
   return out.filter(item => !compEsRecursoInterno(item));
 }
 
+// Reanudar las lecturas del feed cuando cambia la sesión. La copia local nunca
+// bloquea una respuesta de red y se conserva separada por cuenta.
+export function escucharFeedConSesion({auth,r,recibir,error,onAuth=onAuthStateChanged,escuchar=onValueRed,leer=leerLocal,guardar=guardarLocal,borrar=borrarLocal,offline=sinRed,espera=10000,alReiniciar=()=>{}}){
+  let turno=0,dejar=null,reloj=null;
+  const salir=()=>{clearTimeout(reloj);dejar?.();dejar=null;};
+  const dejarAuth=onAuth(auth,usuario=>{
+    salir();const actual=++turno,uid=usuario?.uid||'',clave='lectura|'+uid+'|'+r.toString();
+    let recibida=false,denegada=false,revision=0;
+    const vigente=()=>actual===turno&&(auth.currentUser?.uid||'')===uid;
+    alReiniciar();
+    const copia=async()=>{const n=revision;try{const item=await leer(clave);if(vigente()&&!denegada&&!recibida&&revision===n&&item){recibir(snapshotLocal(item.datos,r));return true;}}catch{}return false;};
+    if(offline())copia();
+    reloj=setTimeout(async()=>{if(!vigente()||recibida||denegada)return;const hay=await copia();if(vigente()&&!recibida&&!hay)error(Error('No se pudo cargar esta sección. Revisá la conexión.'));},espera);
+    dejar=escuchar(r,snap=>{
+      if(!vigente())return;recibida=true;revision++;clearTimeout(reloj);
+      recibir(snap);Promise.resolve(guardar(clave,{uid,datos:snap.val(),fecha:Date.now()})).catch(()=>{});
+    },err=>{
+      if(!vigente())return;denegada=/permission.?denied|unauthorized/i.test(err?.code||err?.message||'');revision++;clearTimeout(reloj);
+      if(denegada)Promise.resolve(borrar(clave)).catch(()=>{});error(err);
+    });
+  });
+  return ()=>{turno++;salir();dejarAuth?.();};
+}
+function escucharFeedPrincipal(db,ruta,recibir,error,reiniciar){
+  return escucharFeedConSesion({auth:window.__FB.auth,r:ref(db,ruta),recibir:s=>{compErroresFeed.delete(ruta);recibir(s);},error:err=>{compErroresFeed.set(ruta,err);error(err);},alReiniciar:()=>{compErroresFeed.delete(ruta);reiniciar();}});
+}
 function iniciarEscuchaCompartidos() {
   if (compartidosEscuchaActiva) return;
 
   const db = compDB();
   if (!db) return;
 
-  onValue(ref(db, "compartidos"), (snap) => {
+  escucharFeedPrincipal(db, "compartidos", (snap) => {
     compBaseListo = true;
 
     const val = snap.val() || {};
@@ -1526,7 +1558,7 @@ function iniciarEscuchaCompartidos() {
     compBaseListo = true;
     console.error("Error leyendo compartidos:", err);
     renderCompartidos();
-  });
+  },()=>{compBaseListo=false;compartidosCache=[];renderCompartidos();});
 
   compartidosEscuchaActiva = true;
 }
@@ -1652,7 +1684,7 @@ function iniciarEscuchaCompartidosDevocionales() {
   const db = compDB();
   if (!db) return;
 
-onValue(ref(db, "devocionalesIglesia"), (snap) => {
+escucharFeedPrincipal(db, "devocionalesIglesia", (snap) => {
   compDevocionalesListo = true;
 
   const val = snap.val() || {};
@@ -1680,7 +1712,7 @@ onValue(ref(db, "devocionalesIglesia"), (snap) => {
   compDevocionalesListo = true;
   console.error("Error leyendo devocionales para Compartidos:", err);
   renderCompartidos();
-});
+},()=>{compDevocionalesListo=false;compartidosDevocionalesCache=[];renderCompartidos();});
 
   compartidosDevocionalesEscuchaActiva = true;
 }
@@ -5225,11 +5257,8 @@ window.renderCompartidos = function renderCompartidos() {
     return;
   }
 
-  lista.innerHTML = `
-    <div id="compVacio">
-      Todavía no hay publicaciones compartidas.
-    </div>
-  `;
+  const fallo=compFiltroActual==="devocionales"?compErroresFeed.has("devocionalesIglesia"):compErroresFeed.size>0;
+  lista.innerHTML = `<div id="compVacio">${fallo?'No se pudieron cargar las publicaciones. Revisá la conexión y volvé a abrir la aplicación.':'Todavía no hay publicaciones compartidas.'}</div>`;
 };
 
 // ✅ Compartidos ya NO se inicia solo en cualquier pantalla.

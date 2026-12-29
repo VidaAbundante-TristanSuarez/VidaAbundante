@@ -1,5 +1,5 @@
 {
-  "version": "20261225-23",
+  "version": "20261229-24",
   "archivos": [
     {
       "url": "Compartidos.js",
@@ -436,7 +436,7 @@
       "obligatorio": true
     },
     {
-      "url": "sin-conexion.js?v=20261225-23",
+      "url": "sin-conexion.js?v=20261229-24",
       "obligatorio": true
     },
     {
@@ -456,7 +456,7 @@
       "obligatorio": true
     },
     {
-      "url": "materiales/Ediciones.js?v=20261224-15",
+      "url": "materiales/Ediciones.js?v=20261229-24",
       "obligatorio": true
     },
     {
@@ -464,7 +464,7 @@
       "obligatorio": true
     },
     {
-      "url": "./Compartidos.js?v=20261222-11",
+      "url": "./Compartidos.js?v=20261229-24",
       "obligatorio": true
     }
   ]

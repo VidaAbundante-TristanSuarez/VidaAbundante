@@ -448,11 +448,12 @@ async function edFondosLeerCopia(r) {
   }
 }
 
-function edFondosRecibirRed(r, datos) {
+function edFondosRecibirRed(r, datos, consultaConfirmada=false) {
   if (!edFondosObjeto(datos)) return;
   // Firebase puede emitir una copia de su propia memoria durante el arranque;
   // no guardar un resultado vacío mientras la conexión todavía no está lista.
-  if (edFondosSinRed() || window.__VA_DB_CONECTADA__ !== true) return;
+  if (navigator.onLine === false) return;
+  if (!consultaConfirmada && window.__VA_DB_CONECTADA__ !== true && (!datos || !Object.keys(datos).length)) return;
   edFondosRevision++;
   edFondosAplicar(datos, "actualizado");
   guardarLocal(edFondosClavePublica(r), {datos, fecha: Date.now()})
@@ -460,10 +461,10 @@ function edFondosRecibirRed(r, datos) {
 }
 
 function edFondosRefrescarRed(r) {
-  if (edFondosActualizando || edFondosSinRed() || window.__VA_DB_CONECTADA__ !== true) return;
+  if (edFondosActualizando || navigator.onLine === false) return;
   const revision = edFondosRevision, turno = edFondosTurno;
   const tarea = getFondosRed(r).then(snap => {
-    if (turno === edFondosTurno && revision === edFondosRevision) edFondosRecibirRed(r, snap.val());
+    if (turno === edFondosTurno && revision === edFondosRevision && (snap.exists() || window.__VA_DB_CONECTADA__ === true)) edFondosRecibirRed(r, snap.val(), true);
   }).catch(error => {
     console.warn("No pude actualizar el catálogo de fondos:", error);
     if (edFondosEstado !== "actualizado" && edFondosEstado !== "local") {
@@ -500,7 +501,7 @@ function edFondosIniciarEscucha(intento = 0) {
     });
   }
   if (edFondosSinRed()) edFondosLeerCopia(r).catch(console.warn);
-  else edFondosRefrescarRed(r);
+  if (navigator.onLine !== false) edFondosRefrescarRed(r);
 }
 
 function edFondosConexion() {
@@ -508,14 +509,14 @@ function edFondosConexion() {
   if (!db) return edFondosIniciarEscucha();
   if (edFondosSinRed()) {
     edFondosLeerCopia(ref(db, ED_FONDOS_RUTA)).catch(console.warn);
-  } else if (window.__VA_DB_CONECTADA__ === true) {
-    edFondosIniciarEscucha();
   }
+  if (navigator.onLine !== false) edFondosIniciarEscucha();
 }
 window.addEventListener("va-conexion-firebase", edFondosConexion);
 window.addEventListener("online", edFondosConexion);
 window.addEventListener("offline", edFondosConexion);
 window.addEventListener("va-permisos-actualizados", edFondosConexion);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)edFondosConexion();});
 window.vaFondosReintentar = () => {
   edFondosDesuscribir?.(); edFondosDesuscribir = null; edFondosEscuchaActiva = false;
   edFondosTurno++; edFondosActualizando = null; edFondosIniciarEscucha();

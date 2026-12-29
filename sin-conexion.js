@@ -1,6 +1,6 @@
 import {leerLocal,guardarLocal,avisarAlmacenLocal,sinRed} from './sin-conexion-almacen.js?v=20261222-11';
 import {recursosLocales,quitarRecursoLocal,guardarRecursoLocal} from './sin-conexion-recursos.js?v=20261222-11';
-const BASE=new URL('./',import.meta.url),VERSION='20261225-23',CACHE_APP='vida-abundante-app-v23';
+const BASE=new URL('./',import.meta.url),VERSION='20261229-24',CACHE_APP='vida-abundante-app-v24';
 let registro,registrarWorker,preparando=false,ultimoEstado=null,ultimoError='',dialogo=null;
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const bytes=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.round(n/1024)+' KB';
