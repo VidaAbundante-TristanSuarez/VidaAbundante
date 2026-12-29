@@ -1,3 +1,4 @@
+import {get as obtenerPublicacionesRed} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 import { efectosPaleta, cuartoColorPaleta, colorPaleta, fondoPaletaCSS, dibujarFondoPaleta } from "./fondos-paleta.js?v=20261207-1";
 import { sombraIluminacionTexto, suavizarUnionFondos, actualizarBotonLuzWrapper } from "./efectos-devocional.js?v=20261216-5";
 import { extraerPaletaFondo, armonizarPaletaFondo, encuadrarFondo, dibujarFotoFondo, girarFondo,
@@ -9,8 +10,8 @@ import { elegirResolucionImagen, dimensionesExportacion, conProgresoExportacion 
 import { actualizarCapaTexturas, esperarCapaTexturas, montarControlesTextura, margenesTexturas, cargarTextura, dibujarTexturas,
   ajustarSeleccionTexturas, alternarTextura, prepararTexturasDiseno, ajustarOpacidadTextura,
   opacidadTexturaActiva } from "./texturas-editor.js?v=20261110-carga-2";
-import { elegirFondoEnPreview, cancelarFondoEnCarga, esperarFondoEnCarga, montarOpcionesColorEditor, abrirOpcionesColorEditor, aplicarColorEditor, colorEnCanvas, ordenarFondos, registrarUsoFondoGenerado, prepararGaleriaRecursos, marcarRecursosGaleria, fuentesEditorImagen, montarEditorTexto, aplicarCajaTexto, aplicarFormatoSeleccion, alternarFormatoSeleccion, restaurarControlesTexto, aplicarSubrayadoTexto, crearInstantaneaPreview, esperarFuentesPreview, recuperarCajaTexto } from "./imagen-editor.js?v=20261207-1";
-import { dibujarCajaTexto } from "./imagen-editor.js?v=20261207-1";
+import { elegirFondoEnPreview, cancelarFondoEnCarga, esperarFondoEnCarga, montarOpcionesColorEditor, abrirOpcionesColorEditor, aplicarColorEditor, colorEnCanvas, prepararGaleriaRecursos, marcarRecursosGaleria, fuentesEditorImagen, montarEditorTexto, aplicarCajaTexto, aplicarFormatoSeleccion, alternarFormatoSeleccion, restaurarControlesTexto, aplicarSubrayadoTexto, crearInstantaneaPreview, esperarFuentesPreview, recuperarCajaTexto } from "./imagen-editor.js?v=20261229-26";
+import { dibujarCajaTexto } from "./imagen-editor.js?v=20261229-26";
 
 // devocionales.js (NUEVO LIMPIO)
 // ✅ OCR + Recorte + Modal 3 fases (9:9 + 9:7 => 9:16)
@@ -1324,7 +1325,7 @@ function abrirModal(id){
   // ✅ abrir SOLO con clase
   m.classList.add("abierto");
   m.setAttribute("aria-hidden","false");
-  if (id === "modalDevFase1") devFondosReordenarGaleria();
+  if (id === "modalDevFase1") { devFondosReordenarGaleria(); void devActualizarUsosPublicados(); }
 
   // ✅ bloquear scroll del body
   document.body.classList.add("modal-open");
@@ -1674,17 +1675,43 @@ function devFondosListaCategoria(cat){
   return window.vaFondosObtenerLista?.(cat) ?? (fondosCategorias[cat] || []);
 }
 
-function devOrdenarFondosPublicados(lista){
-  const publicados = new Map();
-  for (const item of window.__DEV_ITEMS_PUBLICADOS || []) {
-    if (!window.__UID || item.uidOwner !== window.__UID || !item.fondoFase1) continue;
-    const url = normalizarUrlImagen(item.fondoFase1);
-    const fecha = Number(item.fecha || item.tsKey);
-    if (url && fecha > (publicados.get(url) || 0)) publicados.set(url, fecha);
+const DEV_DIAS_FONDOS=30*24*60*60*1000;
+const devClaveUsoPublicado=uid=>'va_dev_fondos_publicados_v1_'+uid;
+let devUsoConsulta=null;
+function devUsosPublicados(uid){
+  if(!uid)return {};
+  try{return JSON.parse(localStorage.getItem(devClaveUsoPublicado(uid))||'{}')||{};}catch{return {};}
+}
+function devMapaPublicados(items,ahora=Date.now()){
+  const usos={};
+  for(const item of items){
+    const url=normalizarUrlImagen(item?.fondoFase1||''),fecha=Number(item?.fecha||item?.tsKey||0);
+    if(url&&fecha>=ahora-DEV_DIAS_FONDOS&&fecha<=ahora)usos[url]=Math.max(usos[url]||0,fecha);
   }
-  return ordenarFondos(lista, "devocionales", {
-    usoPrevio: url => publicados.get(normalizarUrlImagen(url)) || 0
-  });
+  return usos;
+}
+function devGuardarUsosPublicados(uid,usos){
+  if(uid!==window.__UID)return;
+  try{localStorage.setItem(devClaveUsoPublicado(uid),JSON.stringify(usos));}catch{}
+  devFondosReordenarGaleria();
+}
+function devOrdenarFondosPublicados(lista){
+  const uid=window.__UID,ahora=Date.now(),usos={...devUsosPublicados(uid)};
+  // Solo registros de publicaciones, nunca el historial de generación.
+  for(const [url,fecha] of Object.entries(devMapaPublicados((window.__DEV_ITEMS_PUBLICADOS||[]).filter(it=>it.uidOwner===uid),ahora)))usos[url]=Math.max(usos[url]||0,fecha);
+  const fecha=url=>{const t=Number(usos[normalizarUrlImagen(url)])||0;return t>=ahora-DEV_DIAS_FONDOS&&t<=ahora?t:0;};
+  return lista.map((url,i)=>({url,i,fecha:fecha(url)})).sort((a,b)=>a.fecha-b.fecha||a.i-b.i).map(x=>x.url);
+}
+function devActualizarUsosPublicados(){
+  const uid=window.__UID,fb=window.__FB,api=window.__FB_API;
+  if(!uid||!fb?.db||!api||navigator.onLine===false)return;
+  if(devUsoConsulta?.uid===uid)return devUsoConsulta.tarea;
+  const tarea=obtenerPublicacionesRed(api.ref(fb.db,'devocionalesIglesia/'+uid)).then(snap=>{
+    if(window.__UID!==uid)return;
+    const items=Object.entries(snap.val()||{}).map(([ts,it])=>({...it,tsKey:Number(ts)}));
+    devGuardarUsosPublicados(uid,devMapaPublicados(items));
+  }).catch(err=>console.warn('No pude consultar el uso de fondos publicados:',err)).finally(()=>{if(devUsoConsulta?.tarea===tarea)devUsoConsulta=null;});
+  devUsoConsulta={uid,tarea};return tarea;
 }
 
 function devFondosReordenarGaleria(){
@@ -1725,7 +1752,8 @@ Object.entries(fondosCategorias).forEach(([categoria, urls]) => {
 if (!window.__DEV_FONDOS_EVENTO_ACTIVO) {
   window.__DEV_FONDOS_EVENTO_ACTIVO = true;
 
-  window.addEventListener("va-fondos-uso-sincronizado", devFondosReordenarGaleria);
+  window.addEventListener("va-permisos-actualizados", ()=>{devFondosReordenarGaleria();void devActualizarUsosPublicados();});
+  window.addEventListener("online", devActualizarUsosPublicados);
   window.addEventListener("va-fondos-actualizados", () => {
     if (document.getElementById("dev1Fondos")) {
       cargarFondosDev();
@@ -6319,6 +6347,7 @@ await set(ref(db, dbPath), {
   origen: "devocional"
 });
 
+  devGuardarUsosPublicados(uid,{...devUsosPublicados(uid),...devMapaPublicados([{fondoFase1:asset.fondoFase1,fecha:asset.ts}])});
   return { ok:true, dbPath };
 }
 
@@ -6369,13 +6398,11 @@ async function devAsegurarShareFinalListo(){
     devPreparandoPNGFinal = (async () => {
       for (let intento = 0; intento < 2; intento++) {
         const revision = devRevisionPNGFinal;
-        const fondo = DEV.finalizadaMode ? "" : DEV.f1.fondoSrc;
         const c = await renderFinalCanvasCaptureReal();
         if (!c) throw new Error("No se pudo preparar la imagen para compartir.");
         if (revision !== devRevisionPNGFinal) continue;
         const file = await devPrepararShareFinalDesdeCanvas(c);
         if (file && revision === devRevisionPNGFinal) {
-          registrarUsoFondoGenerado(fondo, "devocionales", fondosCategorias);
           return;
         }
       }
@@ -7258,6 +7285,7 @@ devMoverAddDebajoGaleria();
 
     items.sort((a,b)=>(b.fecha||b.tsKey||0)-(a.fecha||a.tsKey||0));
     window.__DEV_ITEMS_PUBLICADOS = items;
+    if(window.__UID)devGuardarUsosPublicados(window.__UID,devMapaPublicados(items.filter(it=>it.uidOwner===window.__UID)));
     devFondosReordenarGaleria();
     if (!items.length) {
       if (feed) feed.innerHTML = `<div style="opacity:.8; padding:10px;">

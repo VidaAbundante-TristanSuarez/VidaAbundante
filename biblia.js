@@ -10,7 +10,7 @@ import { normalizarUrlImagen, obtenerBlobImagen, subirArchivoR2 } from './carga-
 import { actualizarCapaTexturas, esperarCapaTexturas, montarControlesTextura, margenesTexturas,
   ajustarSeleccionTexturas, alternarTextura, prepararTexturasDiseno, ajustarOpacidadTextura,
   opacidadTexturaActiva } from "./texturas-editor.js?v=20261110-carga-2";
-import { elegirFondoEnPreview, cancelarFondoEnCarga, esperarFondoEnCarga, montarOpcionesColorEditor, aplicarColorEditor, colorEnCanvas, ordenarFondos, registrarUsoFondoGenerado, configurarUsoFondos, combinarUsoFondos, cargarFondoBlob, prepararMiniaturas, prepararGaleriaRecursos, marcarRecursosGaleria, fuentesEditorImagen, montarEditorTexto, aplicarFormatoSeleccion, alternarFormatoSeleccion, restaurarControlesTexto, aplicarSubrayadoTexto, desactivarEditorTexto, crearInstantaneaPreview, esperarFuentesPreview, dibujarCajaTexto, recuperarCajaTexto } from "./imagen-editor.js?v=20261207-1";
+import { elegirFondoEnPreview, cancelarFondoEnCarga, esperarFondoEnCarga, montarOpcionesColorEditor, aplicarColorEditor, colorEnCanvas, ordenarFondos, registrarUsoFondoGenerado, configurarUsoFondos, combinarUsoFondos, cargarFondoBlob, prepararMiniaturas, prepararGaleriaRecursos, marcarRecursosGaleria, fuentesEditorImagen, montarEditorTexto, aplicarFormatoSeleccion, alternarFormatoSeleccion, restaurarControlesTexto, aplicarSubrayadoTexto, desactivarEditorTexto, crearInstantaneaPreview, esperarFuentesPreview, dibujarCajaTexto, recuperarCajaTexto } from "./imagen-editor.js?v=20261229-26";
 
 // ================= IMPORTS FIREBASE =================
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
@@ -5271,7 +5271,7 @@ function cargarFondos() {
   const miniaturas = new Map(catalogo.map(item => [item.url, item.miniaturaUrl || ""]));
   const usosGuardados = bibliaFondosDeImagenesGuardadas();
   const fondos = ordenarFondos([...miniaturas.keys()], "biblia", {
-    usoPrevio: url => usosGuardados.get(normalizarUrlImagen(url)) || 0
+    usoPrevio: url => usosGuardados.get(normalizarUrlImagen(url)) || 0, dias: 30
   });
   const clave = JSON.stringify([fondoCategoriaActual, [...miniaturas], fondos]);
   if (cont.__vaFondosClave === clave && cont.querySelector('#btnBibliaPaletaFondo')) {

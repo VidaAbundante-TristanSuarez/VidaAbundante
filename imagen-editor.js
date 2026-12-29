@@ -86,9 +86,10 @@ export function combinarUsoFondos(remoto) {
   }
   return cambio;
 }
-export function ordenarFondos(lista, seccion, {usoPrevio = () => 0} = {}) {
-  const uso = leerUso()[seccion] || {};
-  return lista.map(url => ({url, fecha: Number(uso[claveFondo(url)]) || usoPrevio(url)}))
+export function ordenarFondos(lista, seccion, {usoPrevio = () => 0, dias = 0} = {}) {
+  const uso = leerUso()[seccion] || {}, ahora=Date.now();
+  const fecha=url=>{const t=Math.max(Number(uso[claveFondo(url)])||0,Number(usoPrevio(url))||0);return dias&&t<ahora-dias*86400000?0:t;};
+  return lista.map(url => ({url, fecha: fecha(url)}))
     .sort((a, b) => a.fecha - b.fecha)
     .map(item => item.url);
 }

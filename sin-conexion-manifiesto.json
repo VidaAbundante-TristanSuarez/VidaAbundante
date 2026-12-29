@@ -1,5 +1,5 @@
 {
-  "version": "20261229-25",
+  "version": "20261229-26",
   "archivos": [
     {
       "url": "Compartidos.js",
@@ -87,6 +87,10 @@
     },
     {
       "url": "fuentes-salmos.css",
+      "obligatorio": true
+    },
+    {
+      "url": "imagen-editor.js?v=20261229-26",
       "obligatorio": true
     },
     {
@@ -424,7 +428,7 @@
       "obligatorio": true
     },
     {
-      "url": "./biblia.js?v=20261222-11",
+      "url": "./biblia.js?v=20261229-26",
       "obligatorio": true
     },
     {
@@ -436,11 +440,11 @@
       "obligatorio": true
     },
     {
-      "url": "sin-conexion.js?v=20261229-25",
+      "url": "sin-conexion.js?v=20261229-26",
       "obligatorio": true
     },
     {
-      "url": "devocionales.js?v=20261229-25",
+      "url": "devocionales.js?v=20261229-26",
       "obligatorio": true
     },
     {
