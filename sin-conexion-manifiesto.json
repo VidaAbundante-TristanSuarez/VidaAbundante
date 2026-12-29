@@ -1,5 +1,5 @@
 {
-  "version": "20261229-29",
+  "version": "20261229-30",
   "archivos": [
     {
       "url": "Compartidos.js",
@@ -440,7 +440,7 @@
       "obligatorio": true
     },
     {
-      "url": "sin-conexion.js?v=20261229-29",
+      "url": "sin-conexion.js?v=20261229-30",
       "obligatorio": true
     },
     {
@@ -456,7 +456,7 @@
       "obligatorio": true
     },
     {
-      "url": "materiales/Recursos.js?v=20261229-29",
+      "url": "materiales/Recursos.js?v=20261229-30",
       "obligatorio": true
     },
     {
@@ -464,11 +464,15 @@
       "obligatorio": true
     },
     {
-      "url": "materiales/cancionero.js?v=20261229-29",
+      "url": "materiales/cancionero.js?v=20261229-30",
       "obligatorio": true
     },
     {
       "url": "./Compartidos.js?v=20261229-24",
+      "obligatorio": true
+    },
+    {
+      "url": "materiales/contenido-estudio.js?v=20261229-30",
       "obligatorio": true
     }
   ]
