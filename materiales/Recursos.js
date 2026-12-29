@@ -1,5 +1,5 @@
 import { crearMensajesHermanos } from './mensajes-hermanos.js?v=20261109-medios-1';
-import { crearColectas } from './colectas.js?v=20261109-medios-1';
+import { crearColectas } from './colectas.js?v=20261229-25';
 import {
   getDatabase,
   ref,

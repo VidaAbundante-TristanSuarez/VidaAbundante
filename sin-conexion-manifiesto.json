@@ -1,5 +1,5 @@
 {
-  "version": "20261229-24",
+  "version": "20261229-25",
   "archivos": [
     {
       "url": "Compartidos.js",
@@ -436,11 +436,11 @@
       "obligatorio": true
     },
     {
-      "url": "sin-conexion.js?v=20261229-24",
+      "url": "sin-conexion.js?v=20261229-25",
       "obligatorio": true
     },
     {
-      "url": "devocionales.js?v=20261224-13",
+      "url": "devocionales.js?v=20261229-25",
       "obligatorio": true
     },
     {
@@ -452,7 +452,7 @@
       "obligatorio": true
     },
     {
-      "url": "materiales/Recursos.js?v=20261225-23",
+      "url": "materiales/Recursos.js?v=20261229-25",
       "obligatorio": true
     },
     {

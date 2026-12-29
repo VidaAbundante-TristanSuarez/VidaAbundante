@@ -3450,12 +3450,28 @@ function dev2GiroActual(){
   return recorte?.origen === devFondoParaCuentagotas() ? Number(recorte.giro || 0) : 0;
 }
 
+function dev2VolteosActuales(){
+  const r=DEV.f2.recorteFondo;
+  return r?.origen===devFondoParaCuentagotas()?{horizontal:!!r.horizontal,vertical:!!r.vertical}:{horizontal:false,vertical:false};
+}
+const dev2Transformadas=new WeakMap();
+function dev2TransformarFoto(imagen,giro,horizontal=false,vertical=false){
+  if(!horizontal&&!vertical)return girarFondo(imagen,giro);
+  let cache=dev2Transformadas.get(imagen);if(!cache){cache=new Map();dev2Transformadas.set(imagen,cache);}
+  const clave=[giro,horizontal,vertical].join('|');if(cache.has(clave))return cache.get(clave);
+  const original=girarFondo(imagen,giro),canvas=document.createElement('canvas');
+  canvas.width=original.naturalWidth||original.width;canvas.height=original.naturalHeight||original.height;
+  const ctx=canvas.getContext('2d');ctx.translate(horizontal?canvas.width:0,vertical?canvas.height:0);ctx.scale(horizontal?-1:1,vertical?-1:1);ctx.drawImage(original,0,0);
+  // Conservar solo la última transformación pesada para no aumentar el consumo en Android.
+  cache.clear();cache.set(clave,canvas);return canvas;
+}
 function dev2FotoElegida(){
   if (!dev2FondoOriginal || dev2FondoOriginal.origen !== devFondoParaCuentagotas()) return null;
   const recorte = dev2RecorteActual();
   const giro = dev2GiroActual();
-  if (DEV.f2.gradienteForma !== "suavizado" && !recorte && !giro) return null;
-  return {imagen: girarFondo(dev2FondoOriginal.imagen, giro), recorte, giro};
+  const {horizontal,vertical}=dev2VolteosActuales();
+  if (DEV.f2.gradienteForma !== "suavizado" && !recorte && !giro && !horizontal && !vertical) return null;
+  return {imagen: dev2TransformarFoto(dev2FondoOriginal.imagen,giro,horizontal,vertical), recorte, giro,horizontal,vertical};
 }
 
 function dev2ActualizarPaletaFoto(){
@@ -3463,10 +3479,11 @@ function dev2ActualizarPaletaFoto(){
   if (st.paletaManual || !fuente || fuente.origen !== devFondoParaCuentagotas()) return;
   const recorte = dev2RecorteActual();
   const giro = dev2GiroActual();
-  if (!fuente.paleta || fuente.recortePaleta !== recorte || fuente.giroPaleta !== giro) {
-    fuente.paleta = extraerPaletaFondo(girarFondo(fuente.imagen, giro), recorte).colores;
+  const {horizontal,vertical}=dev2VolteosActuales(),transformacion=[giro,horizontal,vertical].join("|");
+  if (!fuente.paleta || fuente.recortePaleta !== recorte || fuente.giroPaleta !== transformacion) {
+    fuente.paleta = extraerPaletaFondo(dev2TransformarFoto(fuente.imagen,giro,horizontal,vertical), recorte).colores;
     fuente.recortePaleta = recorte;
-    fuente.giroPaleta = giro;
+    fuente.giroPaleta = transformacion;
     fuente.colorTexto = null;
   }
   if (fuente.colorTexto === st.color) return;
@@ -3557,7 +3574,7 @@ function dev2AplicarFondoBase(el, st){
     canvas.hidden = !foto;
     if (foto) {
       canvas.style.opacity = soloFoto ? "1" : String(DEV2_OPACIDAD_FOTO_CON_EFECTO);
-      const clave = [dev2FondoOriginal?.origen, foto.giro, foto.recorte, st.gradienteForma, st.difuminacion, st.fondoColor];
+      const clave = [dev2FondoOriginal?.origen, foto.giro, foto.horizontal, foto.vertical, foto.recorte, st.gradienteForma, st.difuminacion, st.fondoColor];
       const sello = JSON.stringify(clave);
       if (canvas.dataset.fondo !== sello) {
         canvas.width = 540;
@@ -3693,8 +3710,8 @@ function dev2SincronizarSelectorFondo(){
   const boton = $("dev2BtnRecorteFondo");
   boton.disabled = !origen || dev2FondoOriginal?.origen !== origen;
   difuminacion.disabled = boton.disabled;
-  boton.classList.toggle("activo", !!recorte || !!dev2GiroActual());
-  boton.title = "Recortar o girar fondo de fase 2";
+  boton.classList.toggle("activo", !!recorte || !!dev2GiroActual() || Object.values(dev2VolteosActuales()).some(Boolean));
+  boton.title = "Recortar, girar o voltear fondo de fase 2";
   boton.setAttribute("aria-label", boton.title);
 
   const estado = $("dev2EstadoFotoFondo");
@@ -3771,12 +3788,13 @@ function dev2EnlazarRecorteFondo(){
   const limitar = (valor, lado) => Math.max(0, Math.min(1 - lado, valor));
 
   function dibujarFoto(){
-    const original = girarFondo(dev2FondoOriginal.imagen, edicion.giro);
+    const original = dev2TransformarFoto(dev2FondoOriginal.imagen,edicion.giro,edicion.horizontal,edicion.vertical);
     const w = original.naturalWidth || original.width, h = original.naturalHeight || original.height;
     const factor = Math.min(1, 960 / Math.max(w, h));
     foto.width = Math.max(1, Math.round(w * factor)); foto.height = Math.max(1, Math.round(h * factor));
     foto.getContext('2d').drawImage(original, 0, 0, foto.width, foto.height);
     $("dev2RecorteGiro").textContent = (edicion.giro * 90) + '°';
+    $("dev2VoltearH").setAttribute("aria-pressed",String(edicion.horizontal));$("dev2VoltearV").setAttribute("aria-pressed",String(edicion.vertical));
     return original;
   }
 
@@ -3785,12 +3803,16 @@ function dev2EnlazarRecorteFondo(){
     const r = edicion.rectangulo, factor = Number(tamano.value) / 100;
     const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
     edicion.giro = (edicion.giro + sentido + 4) % 4;
+    [edicion.horizontal,edicion.vertical]=[edicion.vertical,edicion.horizontal];
     edicion.limite = encuadrarFondo(dibujarFoto(), 9 / 7);
     r.w = edicion.limite.w * factor; r.h = edicion.limite.h * factor;
     mover((sentido > 0 ? 1 - cy : cy) - r.w / 2, (sentido > 0 ? cx : 1 - cx) - r.h / 2);
   }
   $("dev2GirarIzquierda").addEventListener('click', () => girar(-1));
   $("dev2GirarDerecha").addEventListener('click', () => girar(1));
+
+  function voltear(eje){if(!edicion)return;const r=edicion.rectangulo;edicion[eje]=!edicion[eje];dibujarFoto();mover(eje==="horizontal"?1-r.x-r.w:r.x,eje==="vertical"?1-r.y-r.h:r.y);}
+  $("dev2VoltearH").onclick=()=>voltear("horizontal");$("dev2VoltearV").onclick=()=>voltear("vertical");
 
   function mover(x, y){
     const r = edicion.rectangulo;
@@ -3806,9 +3828,10 @@ function dev2EnlazarRecorteFondo(){
     const fuente = dev2FondoOriginal;
     if (!fuente || fuente.origen !== devFondoParaCuentagotas() || dialogo.open) return;
     const giro = dev2GiroActual();
-    const limite = encuadrarFondo(girarFondo(fuente.imagen, giro), 9 / 7);
+    const {horizontal,vertical}=dev2VolteosActuales();
+    const limite = encuadrarFondo(dev2TransformarFoto(fuente.imagen,giro,horizontal,vertical), 9 / 7);
     const previo = dev2RecorteActual();
-    edicion = {origen: fuente.origen, giro, limite, rectangulo: {...(previo || limite)}};
+    edicion = {origen: fuente.origen, giro,horizontal,vertical, limite, rectangulo: {...(previo || limite)}};
     const r = edicion.rectangulo;
     tamano.value = Math.round(r.w / limite.w * 100);
     dibujarFoto();
@@ -3858,7 +3881,7 @@ function dev2EnlazarRecorteFondo(){
 
   function aplicar(conRecorte){
     if (!edicion || edicion.origen !== devFondoParaCuentagotas()) return;
-    DEV.f2.recorteFondo = {origen: edicion.origen, giro: edicion.giro,
+    DEV.f2.recorteFondo = {origen: edicion.origen, giro: edicion.giro,horizontal:edicion.horizontal,vertical:edicion.vertical,
       rectangulo: conRecorte ? {...edicion.rectangulo} : null};
     dialogo.close();
     dev2SincronizarSelectorFondo();
