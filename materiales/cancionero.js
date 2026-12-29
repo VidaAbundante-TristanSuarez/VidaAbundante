@@ -1,6 +1,6 @@
 import {crearCancioneroLocal} from './cancionero-offline.js?v=20261222-11';
 import {sinRed,avisarAlmacenLocal} from '../sin-conexion-almacen.js?v=20261222-11';
-import {guardarRecursoLocal,recursosLocales} from '../sin-conexion-recursos.js?v=20261222-11';
+import {guardarRecursoLocal,recursosLocales,urlRecursoLocal} from '../sin-conexion-recursos.js?v=20261222-11';
 import {catalogosCancionero,modeloDesdeTexto,modeloDeCancion,bloquesDeCancion,bloquesModelo,letraDesdeModelo,unirModelos,trasladarComentarios} from './cancionero-clasificacion.js?v=20261225-22';
 import {abrirEditorClasificado,selectorCategoriaHTML,vincularSelectorCategoria,administrarCatalogo} from './cancionero-editor.js?v=20261225-23';
 import {urlMedioR2} from '../medios-reproduccion.js?v=20261222-9';
@@ -26,7 +26,7 @@ const puedeLeer=()=>admin()||colaborador();
 const urlSegura=v=>{if(!v)return '';try{const u=new URL(v,APP);return /^(https?:|blob:)$/.test(u.protocol)?u.href:'';}catch{return '';}};
 const archivosDe=c=>Array.isArray(c?.archivos)?c.archivos.filter(a=>a&&urlSegura(a.url)):[];
 const tareas=new Map(),clienteRemoto=crypto.randomUUID();
-let canciones=[],videos=[],importados=[],dejarEscucha=null,escuchaUid='',root=null;
+let contenidoLista=[],contenidoActual=null,contenidoConsulta='',contenidoCategoria='',contenidoOrden='titulo',contenidoLocales=new Set(),contenidoConfig=null,contenidoEstadoAnterior=null;let canciones=[],videos=[],importados=[],dejarEscucha=null,escuchaUid='',root=null;
 let consulta='',cancionAbierta=null,documentoAbierto=null,seleccion=new Set(),modo='parrafo',unidades=[],unidadActual=-1;
 let unidadesElegidas=new Set(),anclaUnidad=-1,ordenLocal=new Map(),archivadas=false;
 let modoHoy=false,hoyIds=[],ordenCanciones=[],claveHoy='',claveOrdenCanciones='';
@@ -40,7 +40,7 @@ const cancioneroLocal=crearCancioneroLocal({uidActual:()=>window.__FB?.auth?.cur
 try{listadoComprimido=localStorage.getItem('va_can_lista_comprimida')==='1';}catch{}
 let remoto=null,remotoEnvio=null,remotoAplicando=false,alturaObserver=null,editando=false;
 const controlSolicitado=new URLSearchParams(location.search).get('controlProyector')||'';
-function estilos(){if($('can-estilos'))return;const l=document.createElement('link');l.id='can-estilos';l.rel='stylesheet';l.href=new URL('cancionero.css?v=20261225-23',RAIZ);document.head.appendChild(l);}
+function estilos(){if($('can-estilos'))return;const l=document.createElement('link');l.id='can-estilos';l.rel='stylesheet';l.href=new URL('cancionero.css?v=20261229-27',RAIZ);document.head.appendChild(l);}
 function aviso(t,error=false,host=$('canEstado')){if(host){host.textContent=t;host.dataset.error=String(error);}}
 function toast(t){document.querySelector('.can-toast')?.remove();const n=document.createElement('div');n.className='can-toast';n.role='status';n.textContent=t;document.body.appendChild(n);setTimeout(()=>n.remove(),4500);}
 function dialogo(id,titulo,cuerpo,pie=''){estilos();$(id)?.remove();const d=document.createElement('dialog');d.id=id;d.className='can-dialog';d.setAttribute('aria-labelledby',id+'Encabezado');d.innerHTML=`<header class="can-modal-head"><h2 id="${id}Encabezado">${h(titulo)}</h2><button class="can-btn can-icono" type="button" data-cerrar aria-label="Cerrar">${icono('xmark')}</button></header><div class="can-modal-body">${cuerpo}</div>${pie?`<footer class="can-modal-foot">${pie}</footer>`:''}`;document.body.appendChild(d);d.querySelector('[data-cerrar]').onclick=()=>d.close();d.addEventListener('close',()=>d.remove(),{once:true});return d;}
@@ -246,9 +246,9 @@ function aplicarCatalogo(datos){
   const items=Object.entries(datos||{}).map(([id,d])=>({...d,id}));
   catalogoConfig=items.find(c=>c.id==='can_config_clasificaciones')||null;catalogos=catalogosCancionero(catalogoConfig||{});
   canciones=items.filter(c=>c.tipo==='cancionero').map(c=>({...c,titulo:tituloVisible(c),letra:letraSinCabecera(c)})).sort((a,b)=>String(a.titulo).localeCompare(String(b.titulo),'es',{sensitivity:'base',numeric:true}));
-  videos=items.filter(c=>c.tipo==='cancionero-fondo'&&!c.archivada);importados=items.filter(c=>c.tipo==='cancionero-archivo');
+  contenidoConfig=items.find(c=>c.id==='can_config_contenido')||null;contenidoLista=items.filter(c=>c.tipo==='cancionero-contenido'&&!c.archivada);contenidoActual=contenidoLista.find(c=>c.id===contenidoActual?.id)||null;videos=items.filter(c=>c.tipo==='cancionero-fondo'&&!c.archivada);importados=items.filter(c=>c.tipo==='cancionero-archivo');
   const abierto=canciones.find(c=>c.id===cancionAbierta?.id);if(abierto){const preparada=lecturasPreparadas.get(claveLectura(abierto));cancionAbierta=preparada?{...abierto,...preparada}:abierto;}
-  pintarCatalogo();if(documentoAbierto?.tipo==='cancion')pintarLetra();gestorFondos?.actualizar();
+  pintarCatalogo();if(documentoAbierto?.tipo==='cancion'||vistaMesa==='contenido')pintarLetra();gestorFondos?.actualizar();
 }
 async function escuchar(){
   const uid=window.__UID||'';if(dejarEscucha&&escuchaUid===uid)return;
@@ -260,6 +260,7 @@ async function escuchar(){
   dejarEscucha=escucharPublicaciones(window.__FB.db,'ediciones',(datos,listo)=>{
     if(listo===false||escuchaUid!==uid||turno!==revisionEscucha||window.__FB?.auth?.currentUser?.uid!==uid)return;
     const internas=Object.fromEntries(Object.entries(datos||{}).filter(([,d])=>d?.tipo==='cancionero'||String(d?.tipo||'').startsWith('cancionero-')));
+    Object.assign(internas,videosDeEdiciones(datos));
     cancioneroLocal.recibir(internas).catch(avisarAlmacenLocal);aviso(sinRed()?'Sin conexión · copia del dispositivo':'');
   },error=>aviso(sinRed()?'Sin conexión · copia del dispositivo':'No pude actualizar las canciones. La copia del dispositivo sigue disponible. '+(error?.message||''),true));
   cancioneroLocal.sincronizar().catch(avisarAlmacenLocal);
@@ -287,13 +288,13 @@ function deshacerOrden(){const id=cancionAbierta?.id,historia=historialOrden.get
 function construirMesa(){
   gestorFondos?.cerrar();
   const barraEstilo=controlesEstiloHTML(),barraSeleccion=controlesSeleccionHTML();
-  root.innerHTML=`<div class="can-barra can-barra-general"><div class="can-vistas" role="group" aria-label="Contenido para proyectar"><button id="canVistaCancionero">${icono('music')} Cancionero</button><button id="canVistaBiblia">${icono('book-bible')} Biblia</button></div><div class="can-busqueda-wrap"><label class="can-buscar">${icono('magnifying-glass')}<input id="canBuscar" name="buscarProyeccion" type="search" value="${h(consulta)}" placeholder="Buscar título o letra…" aria-label="Buscar canciones" autocomplete="off"></label><div id="canLibrosLista" class="can-libros-lista" role="listbox" aria-label="Libros de la Biblia" hidden></div></div><div id="canCitaControles" class="can-cita-controles" hidden><label>Cap. <select id="canCapituloMesa" aria-label="Capítulo"></select></label><label>Vers. <select id="canVersiculoMesa" aria-label="Versículo"></select></label></div><div id="canVersionesMesa" class="can-versiones" hidden><button data-version-mesa="RV1960">RV1960</button><button data-version-mesa="NTV">NTV</button><button data-version-mesa="ambas">Ambas</button></div>${admin()?`<button class="can-btn can-principal" id="canAgregarLetra">${icono('plus')} Agregar letra</button>`:''}<button class="can-btn" id="canArchivos">${icono('folder-open')} Originales</button><button class="can-btn can-icono" id="canSinConexion" aria-label="Sin conexión" title="Preparar para usar sin conexión">${icono('cloud-arrow-down')}</button><button class="can-btn" id="canDescargas">${icono('download')} Descargar</button></div>
+  root.innerHTML=`<div class="can-barra can-barra-general"><div class="can-vistas" role="group" aria-label="Contenido para proyectar"><button id="canVistaCancionero">${icono('music')} Cancionero</button><button id="canVistaBiblia">${icono('book-bible')} Biblia</button><button id="canVistaContenido">${icono('film')} Contenido</button></div><div class="can-busqueda-wrap"><label class="can-buscar">${icono('magnifying-glass')}<input id="canBuscar" name="buscarProyeccion" type="search" value="${h(consulta)}" placeholder="Buscar título o letra…" aria-label="Buscar canciones" autocomplete="off"></label><div id="canLibrosLista" class="can-libros-lista" role="listbox" aria-label="Libros de la Biblia" hidden></div></div><div id="canCitaControles" class="can-cita-controles" hidden><label>Cap. <select id="canCapituloMesa" aria-label="Capítulo"></select></label><label>Vers. <select id="canVersiculoMesa" aria-label="Versículo"></select></label></div><div id="canVersionesMesa" class="can-versiones" hidden><button data-version-mesa="RV1960">RV1960</button><button data-version-mesa="NTV">NTV</button><button data-version-mesa="ambas">Ambas</button></div>${admin()?`<button class="can-btn can-principal" id="canAgregarLetra">${icono('plus')} Agregar letra</button>`:''}<button class="can-btn" id="canArchivos">${icono('folder-open')} Originales</button><button class="can-btn can-icono" id="canSinConexion" aria-label="Sin conexión" title="Preparar para usar sin conexión">${icono('cloud-arrow-down')}</button><button class="can-btn" id="canDescargas">${icono('download')} Descargar</button></div>
   <div class="can-mesa"><section class="can-panel can-catalogo"><button class="can-catalogo-toggle" id="canComprimirLista" aria-label="Comprimir listado de canciones" title="Comprimir listado de canciones">${icono('chevron-left')}</button><header class="can-panel-cabecera"><h2 id="canCatalogoTitulo">Canciones</h2><small id="canCoincidencias" hidden></small><button class="can-papelera" id="canHoy" type="button" title="Elegir las canciones de hoy" aria-pressed="false">HOY</button></header><div class="can-scroll"><div id="canLista" class="can-lista"></div></div><div class="can-filtros-canciones" id="canFiltroCategorias" role="group" aria-label="Filtrar canciones por clasificación"></div><div class="can-panel-acciones" id="canSeleccionCatalogo"><label class="can-ajuste"><input id="canTodas" class="can-marca-redonda" type="checkbox"> Todas</label><small id="canElegidas" aria-live="polite"></small><button class="can-btn can-icono" id="canArchivo" type="button" title="Ver papelera" aria-label="Ver papelera">${icono('box-archive')}</button><button id="canBorrarSeleccion" class="can-btn can-icono" aria-label="Borrar seleccionadas" title="Borrar seleccionadas" hidden>${icono('trash-can')}</button></div></section>
   <section class="can-panel can-previa"><header class="can-panel-cabecera"><h2>Vista previa</h2><small id="canEstadoSalida">Salida cerrada</small><span class="can-spacer"></span><button class="can-btn can-icono can-principal" id="canAbrirSalida" aria-label="Proyectar" title="Proyectar">${icono('display')}</button></header><div class="can-preview-cuerpo"><div class="can-preview-marco">${escenaHTML('canEscenaPreview')}</div><section id="canGaleriaFondosInline" class="can-fondos-inline" aria-label="Fondos de proyección"></section></div>${barraEstilo}</section>
   <section class="can-panel can-letras"><header class="can-panel-cabecera can-letra-cabecera"><h2 id="canLetraTitulo">Letra completa</h2><div class="can-acciones"><button class="can-btn can-icono" id="canLecturaMenos" aria-label="Achicar letra de lectura">A−</button><button class="can-btn can-icono" id="canLecturaMas" aria-label="Agrandar letra de lectura">A+</button><button class="can-btn" id="canEditar" ${admin()?'':'hidden'}>${icono('pen')} Editar</button><button class="can-btn can-icono" id="canSoloFondo" title="Mostrar solo el fondo" aria-label="Mostrar solo el fondo">${icono('image')}</button><button class="can-btn" id="canGuardarOrden" hidden>${icono('check')} Guardar orden</button></div></header><div class="can-scroll can-hoja" id="canLetra"></div>${barraSeleccion}<div class="can-panel-acciones"><span class="can-ayuda" id="canLetraAyuda"></span></div></section></div>
   <div class="can-barra-estado"><div id="canEstado" class="can-estado" role="status" aria-live="polite"></div><div id="canRemotoEstado" class="can-remoto"></div></div>`;
-  $('canVistaCancionero').onclick=()=>cambiarVistaMesa('cancionero');$('canVistaBiblia').onclick=abrirBiblia;
-  $('canBuscar').oninput=e=>{if(vistaMesa==='biblia')pintarBuscadorLibros(e.target.value);else{consulta=normalizar(e.target.value);pintarCatalogo();$('canLista').parentElement.scrollTop=0;}};
+  $('canVistaCancionero').onclick=()=>cambiarVistaMesa('cancionero');$('canVistaBiblia').onclick=abrirBiblia;$('canVistaContenido').onclick=()=>cambiarVistaMesa('contenido');
+  $('canBuscar').oninput=e=>{if(vistaMesa==='biblia')pintarBuscadorLibros(e.target.value);else if(vistaMesa==='contenido'){contenidoConsulta=e.target.value;pintarCatalogo();}else{consulta=normalizar(e.target.value);pintarCatalogo();$('canLista').parentElement.scrollTop=0;}};
   $('canBuscar').onkeydown=e=>{if(vistaMesa==='biblia'&&e.key==='Enter'){e.preventDefault();abrirCitaMesa(e.target.value);}if(e.key==='Escape')$('canLibrosLista').hidden=true;};
   $('canCapituloMesa').onchange=e=>cargarCapituloMesa(datosBiblia.libro,Number(e.target.value));
   $('canVersiculoMesa').onchange=e=>{const n=Number(e.target.value);if(n)$('canLetra')?.querySelector('[data-versiculo="'+n+'"]')?.scrollIntoView({block:'start'});};
@@ -327,8 +328,13 @@ function ajustarBarraAcciones(){const barra=root?.querySelector('.can-barra-esti
 function ajustarPreviewMesa(){const marco=root?.querySelector('.can-preview-marco'),escena=$('canEscenaPreview');if(!marco||!escena)return;const ancho=Math.max(1,Math.min(marco.clientWidth,marco.clientHeight*16/9));escena.style.width=ancho+'px';escena.style.height=ancho*9/16+'px';if(proyeccion)ajustarEscena(escena,proyeccion);}
 function montarColoresMesa(){for(const [id,campo]of [['canColorHost','color'],['canEfectoColorHost','efectoColor']]){const host=$(id);montarOpcionesColorEditor(host,()=>({titulo:campo==='color'?'Color de letra':proyeccion?.efecto==='luz'?'Color de iluminación':'Color de wrapper',fondo:proyeccion?.fondo?.tipo==='imagen'?proyeccion.fondo.url:'',tomarColor:src=>window.bibliaAbrirCuentagotasWrapper?.(host,src)}));}window.initPickrEnHosts?.('#canColorHost,#canEfectoColorHost');for(const [id,campo]of [['canColorHost','color'],['canEfectoColorHost','efectoColor']]){const host=$(id),pickr=host?._pickr;if(!pickr||host.dataset.canColorVivo)return;host.dataset.canColorVivo='1';let inicio;pickr.on('show',()=>{inicio=proyeccion?.[campo];host._canPickrAbierto=true;});pickr.on('change',color=>{if(host._canPickrAbierto&&color)cambiarEstilo(campo,color.toHEXA().toString().slice(0,7));});pickr.on('hide',()=>host._canPickrAbierto=false);pickr.on('cancel',()=>{if(inicio)cambiarEstilo(campo,inicio);});}}
 async function subirFondoMesa(file){if(!admin())throw Error('Solo los administradores pueden guardar fondos.');const {subirArchivoR2}=await archivosApp(),r=await subirArchivoR2(file,'cancionero/fondos',Date.now()+'_'+nombreArchivo(file.name));await guardarRegistro('can_fondo_'+crypto.randomUUID().replace(/-/g,''),{tipo:'cancionero-fondo',rama:'cancionero',titulo:file.name.replace(/\.[^.]+$/,''),url:r.url,medio:/^video\//.test(file.type)||/\.(mp4|webm)$/i.test(file.name)?'video':'imagen',archivada:false});}
-function pintarVistaMesa(){if(!root)return;const biblia=vistaMesa==='biblia';root.dataset.vista=vistaMesa;$('canVistaCancionero').setAttribute('aria-pressed',String(!biblia));$('canVistaBiblia').setAttribute('aria-pressed',String(biblia));$('canVersionesMesa').hidden=!biblia;$('canCitaControles').hidden=!biblia;if(biblia&&datosBiblia){$('canCapituloMesa').innerHTML=Array.from({length:datosBiblia.libros.find(l=>l.nombre===datosBiblia.libro)?.capitulos||1},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'</option>').join('');$('canCapituloMesa').value=String(datosBiblia.capitulo);$('canVersiculoMesa').innerHTML='<option value="0">Todos</option>'+datosBiblia.filas.map(v=>'<option value="'+v.numero+'">'+v.numero+'</option>').join('');}for(const id of ['canAgregarLetra','canArchivos','canDescargas','canArchivo','canHoy','canSeleccionCatalogo','canFiltroCategorias'])if($(id))$(id).hidden=biblia;$('canCatalogoTitulo').textContent=biblia?'Capítulos':archivadas?'Papelera':'Canciones';$('canBuscar').placeholder=biblia?'Buscar libro o pegar cita…':'Buscar título o letra…';$('canBuscar').setAttribute('aria-label',biblia?'Buscar libro o cita bíblica':'Buscar canciones');$('canBuscar').value=biblia?(datosBiblia?datosBiblia.libro+' '+datosBiblia.capitulo:''):consulta;root.querySelectorAll('[data-version-mesa]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.versionMesa===versionBibliaMesa)));}
-async function cambiarVistaMesa(vista){vistaMesa=vista;$('canLibrosLista').hidden=true;if(vista==='biblia'){if(!datosBiblia){datosBiblia=await window.vaDatosBibliaProyeccion();versionBibliaMesa=datosBiblia.version||'RV1960';}await cargarCapituloMesa(datosBiblia.libro,datosBiblia.capitulo);return;}if(cancionAbierta)await abrirCancion(cancionAbierta);else{documentoAbierto=null;pintarVistaMesa();pintarCatalogo();pintarLetra();pintarControles();}}
+function pintarVistaMesa(){if(!root)return;const biblia=vistaMesa==='biblia',esContenido=vistaMesa==='contenido';root.dataset.vista=vistaMesa;$('canVistaCancionero').setAttribute('aria-pressed',String(!biblia&&!esContenido));$('canVistaContenido').setAttribute('aria-pressed',String(esContenido));$('canVistaBiblia').setAttribute('aria-pressed',String(biblia));$('canVersionesMesa').hidden=!biblia;$('canCitaControles').hidden=!biblia;if(biblia&&datosBiblia){$('canCapituloMesa').innerHTML=Array.from({length:datosBiblia.libros.find(l=>l.nombre===datosBiblia.libro)?.capitulos||1},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'</option>').join('');$('canCapituloMesa').value=String(datosBiblia.capitulo);$('canVersiculoMesa').innerHTML='<option value="0">Todos</option>'+datosBiblia.filas.map(v=>'<option value="'+v.numero+'">'+v.numero+'</option>').join('');}for(const id of ['canAgregarLetra','canArchivos','canDescargas','canArchivo','canHoy','canSeleccionCatalogo','canFiltroCategorias'])if($(id))$(id).hidden=biblia||esContenido;$('canCatalogoTitulo').textContent=esContenido?'Videos':biblia?'Capítulos':archivadas?'Papelera':'Canciones';$('canBuscar').placeholder=esContenido?'Buscar video o clasificación…':biblia?'Buscar libro o pegar cita…':'Buscar título o letra…';$('canBuscar').setAttribute('aria-label',esContenido?'Buscar videos':biblia?'Buscar libro o cita bíblica':'Buscar canciones');$('canBuscar').value=esContenido?contenidoConsulta:biblia?(datosBiblia?datosBiblia.libro+' '+datosBiblia.capitulo:''):consulta;root.querySelectorAll('[data-version-mesa]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.versionMesa===versionBibliaMesa)));}
+async function cambiarVistaMesa(vista){
+  if(vistaMesa==='contenido'&&vista!=='contenido'&&proyeccion?.tipo==='contenido'){
+    proyeccion.negro=true;proyeccion.reproduciendo=false;actualizarProyeccion();
+    proyeccion=contenidoEstadoAnterior||{...preferencias(),token:proyeccion.token,tipo:'cancion',titulo:'',bloques:[],pantallas:[],indice:0,negro:true};proyeccion.negro=true;contenidoEstadoAnterior=null;actualizarProyeccion();
+  }
+  vistaMesa=vista;if(vista==='contenido'){++revisionBibliaMesa;++revisionAbrirCancion;$('canLibrosLista').hidden=true;documentoAbierto=null;unidadActual=-1;unidadesElegidas.clear();pintarVistaMesa();pintarCatalogo();pintarLetra();void actualizarLocalesContenido();return;}$('canLibrosLista').hidden=true;if(vista==='biblia'){if(!datosBiblia){datosBiblia=await window.vaDatosBibliaProyeccion();versionBibliaMesa=datosBiblia.version||'RV1960';}await cargarCapituloMesa(datosBiblia.libro,datosBiblia.capitulo);return;}if(cancionAbierta)await abrirCancion(cancionAbierta);else{documentoAbierto=null;pintarVistaMesa();pintarCatalogo();pintarLetra();pintarControles();}}
 async function cargarCapituloMesa(libro,capitulo,versiculo=0){try{const revision=++revisionBibliaMesa,datos=await window.vaDatosBibliaProyeccion({libro,capitulo});if(revision!==revisionBibliaMesa)return;datosBiblia=datos;vistaMesa='biblia';const versiones=versionBibliaMesa==='ambas'?['RV1960','NTV']:[versionBibliaMesa];documentoAbierto={tipo:'biblia',titulo:datos.libro+' '+datos.capitulo,version:versionBibliaMesa,biblia:{libro:datos.libro,capitulo:datos.capitulo},bloques:datos.filas.map(v=>({numero:v.numero,rotulo:datos.libro+' '+datos.capitulo+':'+v.numero,columnas:versiones.map(etiqueta=>({etiqueta,texto:v[etiqueta]||''}))}))};unidadActual=-1;unidadesElegidas.clear();pintarVistaMesa();pintarCatalogo();pintarLetra();pintarControles();if(versiculo)requestAnimationFrame(()=>{$('canVersiculoMesa').value=String(versiculo);const verso=$('canLetra').querySelector('[data-versiculo="'+versiculo+'"]');verso?.scrollIntoView({block:'start'});verso?.querySelector('button')?.focus({preventScroll:true});});}catch(e){aviso(e.message,true);}}
 function pintarBuscadorLibros(valor){const lista=$('canLibrosLista'),q=normalizar(valor),entrada=/^\d+(?::\d+)?$/.test(valor.trim())&&datosBiblia?datosBiblia.libro+' '+valor.trim():valor;lista.hidden=false;const cita=window.vaInterpretarCitaBiblia?.(entrada);lista.innerHTML=(cita?.existe?`<button data-cita-biblia role="option">${h(cita.libro+' '+cita.capitulo+(cita.versiculo?':'+cita.versiculo:''))}</button>`:'')+(datosBiblia?.libros||[]).filter(l=>!q||normalizar(l.nombre).includes(q)).map(l=>`<button role="option" data-libro-mesa="${h(l.nombre)}">${h(l.nombre)}</button>`).join('');lista.querySelector('[data-cita-biblia]')?.addEventListener('click',()=>abrirCitaMesa(valor));lista.querySelectorAll('[data-libro-mesa]').forEach(b=>b.onclick=()=>{lista.hidden=true;cargarCapituloMesa(b.dataset.libroMesa,1);});}
 async function abrirCitaMesa(valor){let entrada=valor.trim();if(/^\d+(?::\d+(?:-\d+)?)?$/.test(entrada)&&datosBiblia)entrada=datosBiblia.libro+' '+entrada;let cita=window.vaInterpretarCitaBiblia?.(entrada);if(!cita?.existe)cita=window.vaInterpretarCitaBiblia?.(entrada+' 1');if(!cita?.existe)return aviso('Elegí un libro de la lista o pegá una cita, por ejemplo Salmos 103:2.',true);$('canLibrosLista').hidden=true;await cargarCapituloMesa(cita.libro,cita.capitulo,cita.versiculo);}
@@ -362,8 +368,73 @@ function pintarSeleccionCatalogo(){
   $('canBorrarSeleccion').hidden=hoy||!admin()||!marcadas.length;$('canBorrarSeleccion').innerHTML=icono(archivadas?'rotate-left':'trash-can');$('canBorrarSeleccion').setAttribute('aria-label',archivadas?'Restaurar seleccionadas':'Borrar seleccionadas');
   $('canLista').querySelectorAll('[data-elegir]').forEach(n=>n.checked=marca(n.dataset.elegir));
 }
+
+// Biblioteca de videos independiente: las referencias de Ediciones no se escriben de nuevo en Firebase.
+export function videosDeEdiciones(datos){
+  const salida={};
+  for(const [id,d] of Object.entries(datos||{})){
+    if(d?.tipo!=='edicion'||d.archivada)continue;
+    for(const [pid,p] of Object.entries(d.paginas||{})){
+      const url=p?.videoUrl||p?.mediaUrl||p?.imagenUrl;
+      if(!url||!(p.videoUrl||String(p.mediaType||'').startsWith('video/')||/\.(mp4|webm|mov)(?:\?|$)/i.test(url)))continue;
+      salida['can_ed_video_'+id+'_'+pid]={tipo:'cancionero-contenido',titulo:d.titulo||'Video de Ediciones',url,medio:'video',origenEdicion:true,ts:Number(d.ts||d.fecha||0)};
+    }
+  }
+  return salida;
+}
+function categoriasContenido(){return contenidoConfig?.categorias||{};}
+function categoriaDeVideo(c){return contenidoConfig?.asignaciones?.[c.id]??c.categoriaContenido??'';}
+function nombreCategoriaVideo(c){return categoriasContenido()[categoriaDeVideo(c)]?.nombre||'Sin clasificación';}
+function opcionesContenido(valor=''){return '<option value="">Sin clasificación</option>'+Object.entries(categoriasContenido()).filter(([id,c])=>!c.archivada||id===valor).map(([id,c])=>'<option value="'+h(id)+'" '+(id===valor?'selected':'')+'>'+h(c.nombre)+(c.archivada?' (archivada)':'')+'</option>').join('');}
+async function guardarConfigContenido(categorias,asignaciones){
+  if(!admin())throw Error('Solo administradores.');
+  const datos=await guardarRegistro('can_config_contenido',{tipo:'cancionero-config-contenido',rama:'cancionero',categorias,asignaciones},contenidoConfig?Number(contenidoConfig.actualizado||contenidoConfig.ts):null);
+  contenidoConfig={...datos,id:'can_config_contenido'};pintarCatalogo();pintarLetra();
+}
+async function crearCategoriaContenido(nombre){
+  nombre=String(nombre||'').trim();if(!nombre)throw Error('Escribí el nombre de la clasificación.');
+  if(Object.values(categoriasContenido()).some(c=>!c.archivada&&normalizar(c.nombre)===normalizar(nombre)))throw Error('Esa clasificación ya existe.');
+  const id='cv_'+crypto.randomUUID().replace(/-/g,'');await guardarConfigContenido({...categoriasContenido(),[id]:{nombre}}, {...contenidoConfig?.asignaciones});return id;
+}
+function administrarContenido(){
+  if(!admin())return;
+  const d=dialogo('canCategoriasVideo','Clasificaciones de videos','<div id="canCategoriasFilas"></div><label>Nueva clasificación <input id="canCategoriaNueva" maxlength="80"></label><button class="can-btn" id="canCategoriaAlta">Agregar</button><p id="canCategoriaEstado" role="status"></p>');
+  const mostrar=()=>{const host=d.querySelector('#canCategoriasFilas');host.innerHTML=Object.entries(categoriasContenido()).map(([id,c])=>'<div class="can-video-cat-fila"><input maxlength="80" value="'+h(c.nombre)+'" aria-label="Nombre"><button class="can-btn" data-cat-guardar="'+h(id)+'">Guardar</button><button class="can-btn" data-cat-archivo="'+h(id)+'">'+(c.archivada?'Restaurar':'Archivar')+'</button></div>').join('');host.querySelectorAll('button').forEach(b=>b.onclick=async()=>{const id=b.dataset.catGuardar||b.dataset.catArchivo,c=categoriasContenido()[id],nombre=b.parentElement.querySelector('input').value.trim();if(!nombre)return;try{b.disabled=true;await guardarConfigContenido({...categoriasContenido(),[id]:{...c,nombre,archivada:b.dataset.catArchivo?!c.archivada:!!c.archivada}},{...contenidoConfig?.asignaciones});mostrar();}catch(e){d.querySelector('#canCategoriaEstado').textContent=e.message;}finally{b.disabled=false;}});};
+  d.querySelector('#canCategoriaAlta').onclick=async()=>{try{await crearCategoriaContenido(d.querySelector('#canCategoriaNueva').value);d.querySelector('#canCategoriaNueva').value='';mostrar();}catch(e){d.querySelector('#canCategoriaEstado').textContent=e.message;}};mostrar();d.showModal();
+}
+function videoDisponible(c){try{return contenidoLocales.has(urlRecursoLocal(c.url));}catch{return false;}}
+async function actualizarLocalesContenido(){const uid=window.__UID;try{const lista=await recursosLocales();if(uid!==window.__UID)return;contenidoLocales=new Set(lista.map(r=>r.url));if(vistaMesa==='contenido'){pintarCatalogo();pintarLetra();}}catch(e){aviso(e.message,true);}}
+function pintarCatalogoContenido(){
+  const host=$('canLista');$('canCatalogoTitulo').textContent='Videos';
+  const lista=contenidoLista.filter(c=>(!contenidoCategoria||categoriaDeVideo(c)===contenidoCategoria)&&(!contenidoConsulta||normalizar(c.titulo+' '+nombreCategoriaVideo(c)).includes(normalizar(contenidoConsulta))));
+  lista.sort((a,b)=>contenidoOrden==='fecha'?Number(b.ts||0)-Number(a.ts||0):contenidoOrden==='categoria'?nombreCategoriaVideo(a).localeCompare(nombreCategoriaVideo(b),'es')||a.titulo.localeCompare(b.titulo,'es'):a.titulo.localeCompare(b.titulo,'es'));
+  $('canCoincidencias').textContent=lista.length+' videos';
+  host.innerHTML='<div class="can-video-herramientas">'+(admin()?'<button class="can-btn can-principal" id="canSubirVideo">+ Subir video</button><button class="can-btn" id="canAdministrarVideo">Clasificaciones</button>':'')+'<select id="canFiltroVideo" aria-label="Filtrar clasificación"><option value="">Todas las clasificaciones</option>'+Object.entries(categoriasContenido()).filter(([,c])=>!c.archivada).map(([id,c])=>'<option value="'+h(id)+'">'+h(c.nombre)+'</option>').join('')+'</select><select id="canOrdenVideo" aria-label="Orden de videos"><option value="titulo">Por nombre</option><option value="fecha">Más recientes</option><option value="categoria">Por clasificación</option></select></div>'+lista.map(c=>'<article class="can-contenido-fila"><button class="can-item" data-video-contenido="'+h(c.id)+'" aria-current="'+(contenidoActual?.id===c.id)+'"><strong>'+h(c.titulo)+'</strong><small>'+h(nombreCategoriaVideo(c))+' · '+(c.origenEdicion?'Ediciones · ':'')+(videoDisponible(c)?'Sin conexión':'En línea')+'</small></button></article>').join('')+(lista.length?'':'<div class="can-vacio">No hay videos para mostrar.</div>');
+  $('canFiltroVideo').value=contenidoCategoria;$('canFiltroVideo').onchange=e=>{contenidoCategoria=e.target.value;pintarCatalogo();};$('canOrdenVideo').value=contenidoOrden;$('canOrdenVideo').onchange=e=>{contenidoOrden=e.target.value;pintarCatalogo();};
+  if($('canSubirVideo'))$('canSubirVideo').onclick=abrirSubidaContenido;if($('canAdministrarVideo'))$('canAdministrarVideo').onclick=administrarContenido;
+  host.querySelectorAll('[data-video-contenido]').forEach(b=>b.onclick=()=>{contenidoActual=contenidoLista.find(c=>c.id===b.dataset.videoContenido);pintarCatalogo();pintarLetra();});
+}
+function pintarDetalleContenido(){
+  const host=$('canLetra');host.classList.remove('can-hoja-columnas','can-hoja-biblia','can-biblia-doble');$('canLetraTitulo').textContent=contenidoActual?.titulo||'Contenido';$('canGuardarOrden').hidden=true;$('canEditar').hidden=true;
+  const c=contenidoActual;if(!c){host.innerHTML='<div class="can-vacio"><strong>Elegí un video</strong><p>Podés preparar los videos con internet para usarlos después sin conexión.</p></div>';return;}
+  host.innerHTML='<div class="can-contenido-detalle"><h3>'+h(c.titulo)+'</h3><p>'+h(nombreCategoriaVideo(c))+'</p><small>'+(videoDisponible(c)?'Disponible sin conexión':'Todavía no descargado en esta PC')+'</small>'+(admin()?'<label>Clasificación <select id="canVideoCategoria">'+opcionesContenido(categoriaDeVideo(c))+'</select></label>':'')+'<button class="can-btn" id="canVideoDescargar">Descargar para usar sin conexión</button><button class="can-btn can-principal" id="canVideoProyectar">Preparar proyección</button><button class="can-btn" id="canVideoPausa">Reproducir / Pausar</button><button class="can-btn" id="canVideoReinicio">Reiniciar video</button><small>El sonido sale en la ventana de proyección. Si el navegador lo bloquea, tocá Reproducir en esa ventana.</small></div>';
+  if($('canVideoCategoria'))$('canVideoCategoria').onchange=async e=>{try{await guardarConfigContenido({...categoriasContenido()},{...contenidoConfig?.asignaciones,[c.id]:e.target.value});}catch(err){aviso(err.message,true);pintarLetra();}};
+  $('canVideoDescargar').onclick=async()=>{const b=$('canVideoDescargar');b.disabled=true;try{await guardarRecursoLocal({...c,tipo:'video'},t=>aviso(t));await actualizarLocalesContenido();aviso('Video disponible sin conexión.');}catch(e){aviso(e.message,true);}finally{b.disabled=false;}};
+  $('canVideoProyectar').onclick=()=>{if(sinRed()&&!videoDisponible(c)){aviso('Descargá el video con internet primero.',true);return;}if(proyeccion?.tipo!=='contenido')contenidoEstadoAnterior=proyeccion?JSON.parse(JSON.stringify(proyeccion)):null;nuevaProyeccion('contenido',c.titulo,[]);Object.assign(proyeccion,{fondo:{tipo:'video',url:c.url},soloFondo:true,velo:0,reproduciendo:false,reinicioContenido:Date.now()});actualizarProyeccion();};
+  $('canVideoPausa').onclick=()=>{if(proyeccion?.tipo!=='contenido'||proyeccion.fondo?.url!==c.url)return aviso('Prepará primero el video.',true);proyeccion.reproduciendo=!proyeccion.reproduciendo;actualizarProyeccion();};
+  $('canVideoReinicio').onclick=()=>{if(proyeccion?.tipo==='contenido'&&proyeccion.fondo?.url===c.url){proyeccion.reinicioContenido=Date.now();actualizarProyeccion();}};
+}
+function abrirSubidaContenido(){
+  if(!admin())return;
+  const d=dialogo('canSubidaVideo','Subir video','<label>Nombre <input id="canVideoNombre" maxlength="150"></label><label>Video <input type="file" id="canVideoArchivo" accept="video/mp4,video/webm,.mp4,.webm"></label><label>Clasificación <select id="canVideoCatSubida">'+opcionesContenido()+'</select></label><div class="can-video-cat-fila"><input id="canVideoCatNueva" placeholder="Nueva clasificación" maxlength="80"><button class="can-btn" id="canVideoCatAgregar">Agregar</button></div><p role="status" id="canVideoSubidaEstado"></p>','<button class="can-btn can-principal" id="canVideoSubir">Subir</button>');
+  const archivo=$('canVideoArchivo'),nombre=$('canVideoNombre'),estado=$('canVideoSubidaEstado'),boton=$('canVideoSubir');
+  archivo.onchange=()=>{if(!nombre.value)nombre.value=archivo.files[0]?.name.replace(/\.[^.]+$/,'')||'';};
+  $('canVideoCatAgregar').onclick=async()=>{try{const id=await crearCategoriaContenido($('canVideoCatNueva').value);$('canVideoCatSubida').innerHTML=opcionesContenido(id);$('canVideoCatNueva').value='';}catch(e){estado.textContent=e.message;}};
+  boton.onclick=async()=>{const file=archivo.files[0];if(!file||!nombre.value.trim())return estado.textContent='Elegí un video y un nombre.';if(!/\.(mp4|webm)$/i.test(file.name)||sinRed())return estado.textContent='Usá MP4 o WebM con internet.';boton.disabled=true;const uid=window.__UID;try{estado.textContent='Subiendo video…';const {subirArchivoR2}=await archivosApp(),r=await subirArchivoR2(file,'cancionero/contenido',Date.now()+'_'+nombreArchivo(file.name));if(uid!==window.__UID||!admin())throw Error('La sesión cambió.');await guardarRegistro('can_contenido_'+crypto.randomUUID().replace(/-/g,''),{tipo:'cancionero-contenido',rama:'cancionero',titulo:nombre.value.trim(),url:r.url,medio:'video',categoriaContenido:$('canVideoCatSubida').value,archivada:false});d.close();aviso('Video agregado a Contenido.');}catch(e){estado.textContent=e.message;}finally{boton.disabled=false;}};d.showModal();
+}
+
 function pintarCatalogo(){
-  if(!$('canLista'))return;
+  if(!$('canLista'))return;if(vistaMesa==='contenido'){pintarCatalogoContenido();return;}
   if(vistaMesa==='biblia'){
     const capitulos=datosBiblia?.resumenCapitulos||[];$('canCoincidencias').textContent=capitulos.length+' capítulos';$('canLista').innerHTML=capitulos.map(c=>`<article class="can-catalogo-item"><button class="can-item" data-capitulo-mesa="${c.numero}" aria-current="${c.numero===datosBiblia.capitulo}"><strong>${h(datosBiblia.libro+' '+c.numero)}</strong><small>${h(c[versionBibliaMesa==='NTV'?'NTV':'RV1960'])}</small></button></article>`).join('');$('canLista').querySelectorAll('[data-capitulo-mesa]').forEach(b=>b.onclick=()=>cargarCapituloMesa(datosBiblia.libro,Number(b.dataset.capituloMesa)));return;
   }
@@ -480,7 +551,7 @@ function pintarVersiculosMesa(host,bloques){
   host.onpointerup=null;
 }
 function pintarLetra(){
-  const host=$('canLetra');if(!host)return;const scroll=host.querySelector('.can-columna-letra:last-child')?.scrollTop??host.scrollTop,esCancion=documentoAbierto?.tipo==='cancion',multiple=esCancion;
+  const host=$('canLetra');if(!host)return;if(vistaMesa==='contenido'){pintarDetalleContenido();return;}const scroll=host.querySelector('.can-columna-letra:last-child')?.scrollTop??host.scrollTop,esCancion=documentoAbierto?.tipo==='cancion',multiple=esCancion;
   host.classList.toggle('can-hoja-columnas',esCancion);host.classList.remove('can-hoja-biblia','can-biblia-doble');host.style.removeProperty('column-count');host.style.removeProperty('column-width');
   if($('canClasesRapidas'))$('canClasesRapidas').hidden=true;$('canAgruparRepeticiones')?.setAttribute('aria-pressed',String(agruparRepeticiones));
   const enBiblia=vistaMesa==='biblia'||documentoAbierto?.tipo==='biblia',grupo=root.querySelector('.can-disposicion-letra');if(grupo)grupo.hidden=enBiblia;root.querySelectorAll('[data-modo]').forEach(b=>{b.hidden=enBiblia&&b.dataset.modo!=='parrafo';if(b.dataset.modo==='parrafo')b.textContent=enBiblia?'Versículo':'Párrafo';b.setAttribute('aria-pressed',String(b.dataset.modo===(enBiblia?'parrafo':modo)));});
@@ -589,7 +660,7 @@ function nuevaProyeccion(tipo,titulo,bloques){
   const previa=proyeccion||preferencias();
   proyeccion={...previa,token:previa.token||crypto.randomUUID(),tipo,titulo,bloques,pantallas:[],indice:0,negro:false,soloFondo:false};
   conectarCanalSalida();
-  repaginar();
+  if(tipo==='contenido')proyeccion.pantallas=[{columnas:[]}];else repaginar();
 }
 function conectarCanalSalida(){
   if(!proyeccion||canalToken===proyeccion.token)return;
@@ -597,7 +668,7 @@ function conectarCanalSalida(){
   if(typeof BroadcastChannel==='function'){canal=new BroadcastChannel('va-proyeccion-'+canalToken);canal.onmessage=e=>recibirControl(e.data);}
 }
 function repaginar(conservar=false){
-  if(!proyeccion)return;const anterior=proyeccion.pantallas[proyeccion.indice];
+  if(!proyeccion||proyeccion.tipo==='contenido')return;const anterior=proyeccion.pantallas[proyeccion.indice];
   const c=document.createElement('canvas'),ctx=c.getContext('2d');ctx.font=`${proyeccion.italic?'italic ':''}${proyeccion.bold?700:400} ${proyeccion.tamano}px ${proyeccion.fuente}`;
   proyeccion.pantallas=paginarPantallas(proyeccion.bloques,proyeccion.tamano,t=>ctx.measureText(t).width,proyeccion);
   proyeccion.indice=conservar&&anterior?Math.min(anterior.fragmento,Math.max(0,proyeccion.pantallas.length-1)):0;
@@ -606,6 +677,15 @@ export function escenaHTML(id){return `<div id="${id}" class="can-escena"><video
 export function pintarEscena(escena,estado){
   if(!escena||!estado)return;
   const p=estado.pantallas?.[estado.indice],f=estado.fondo||{},video=escena.querySelector('video'),img=escena.querySelector('img');
+  const esContenidoVideo=estado.tipo==='contenido';escena.dataset.contenido=String(esContenidoVideo);
+  if(esContenidoVideo){
+    const url=urlMedioR2(urlSegura(f.url)),salida=escena.id==='canSalidaEscena';
+    escena.dataset.negro=String(!!estado.negro);escena.dataset.soloFondo='true';img.hidden=true;video.hidden=false;video.loop=false;video.muted=!salida;video.controls=salida;video.removeAttribute('poster');
+    if(video.dataset.url!==url){video.src=url;video.dataset.url=url;video.load();}
+    if(video.dataset.reinicio!==String(estado.reinicioContenido||0)){video.dataset.reinicio=String(estado.reinicioContenido||0);try{video.currentTime=0;}catch{}}
+    if(estado.reproduciendo&&!estado.negro)video.play().catch(()=>{});else video.pause();return;
+  }
+  video.loop=true;video.controls=false;delete video.dataset.reinicio;
   const esVideo=f.tipo==='video'||(!f.tipo&&/\.mp4(?:\?|$)/i.test(f.url||'')),url=esVideo?urlMedioR2(urlSegura(f.url)):urlSegura(f.url);
   escena.dataset.soloFondo=String(!!estado.soloFondo);escena.dataset.negro=String(!!estado.negro);escena.dataset.indice=String(estado.indice||0);
   if(esVideo&&url){
@@ -626,7 +706,7 @@ function luzProyeccion(color,op,escala){
 }
 export function ajustarEscena(escena,estado){if(!escena)return;const r=escena.getBoundingClientRect(),escala=Math.min(r.width/1600,r.height/900);escena.querySelector('.can-contenido').style.fontSize=(estado.tamano*escala)+'px';const color=/^#[\da-f]{6}$/i.test(estado.efectoColor||'')?estado.efectoColor:'#000000',rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)),op=limitar(estado.efectoOpacidad||0,0,1);escena.querySelectorAll('.can-texto-pantalla').forEach(n=>{n.style.backgroundColor=estado.efecto==='wrapper'&&op?'rgba('+rgb.join(',')+','+op+')':'transparent';n.style.padding=estado.efecto==='wrapper'&&op?'.06em .18em':'0';n.style.textShadow=estado.efecto==='luz'&&op?luzProyeccion(color,op,escala*(estado.tamano/72)*(n.closest('.can-cita')?.38:n.closest('.can-version')?.30:n.closest('.can-pie')?.28:1)):'0 .025em .06em #000c';});}
 function pintarControles(){
-  if(!root||!proyeccion||!$('canVelo'))return;root.querySelectorAll('[data-modo]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.modo===(documentoAbierto?.tipo==='biblia'||vistaMesa==='biblia'?'parrafo':modo))));
+  if(!root||!proyeccion||!$('canVelo'))return;if(vistaMesa==='contenido'){ $('canEstadoSalida').textContent=ventanaSalida&&!ventanaSalida.closed?'Proyectando':'Salida cerrada';return;}root.querySelectorAll('[data-modo]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.modo===(documentoAbierto?.tipo==='biblia'||vistaMesa==='biblia'?'parrafo':modo))));
   for(const [id,campo]of [['canTamano','tamano'],['canInterlinea','interlinea'],['canEspacio','espacio'],['canColor','color'],['canEfectoColor','efectoColor']])if($(id))$(id).value=campo==='interlinea'?String(interlineadoCorto(proyeccion[campo])):proyeccion[campo];
   for(const [id,campo]of [['canNegrita','bold'],['canCursiva','italic'],['canSubrayado','under']])$(id)?.setAttribute('aria-pressed',String(!!proyeccion[campo]));
   for(const [id,campo]of [['canColorHost','color'],['canEfectoColorHost','efectoColor']]){const host=$(id);if(host){host.style.setProperty('--pickr-color',proyeccion[campo]);host.style.background=proyeccion[campo];if(!host._canPickrAbierto)host._pickr?.setColor(proyeccion[campo],true);}}
@@ -647,11 +727,11 @@ function cambiarEstilo(campo,valor){
   }
 }
 function actualizarProyeccion(){
-  if(!proyeccion)return;pintarEscena($('canEscenaPreview'),proyeccion);pintarControles();enviarSalida();programarRemoto();
+  if(!proyeccion)return;pintarEscena($('canEscenaPreview'),proyeccion);pintarControles();enviarSalida();if(proyeccion.tipo==='contenido')return;programarRemoto();
   try{const p={};for(const k of ['tamano','fuente','interlinea','espacio','bold','italic','under','color','velo','fondo','efecto','efectoColor','efectoOpacidad'])p[k]=proyeccion[k];localStorage.setItem('va_can_proyeccion_v8',JSON.stringify(p));}catch{}
 }
 function accionProyector(accion){
-  if(!proyeccion)return;
+  if(!proyeccion)return;if(proyeccion.tipo==='contenido'&&accion!=='negro')return;
   if(accion==='negro'){proyeccion.negro=!proyeccion.negro;actualizarProyeccion();return;}
   if(accion==='siguiente'&&proyeccion.indice<proyeccion.pantallas.length-1){proyeccion.indice++;actualizarProyeccion();return;}
   if(accion==='anterior'&&proyeccion.indice>0){proyeccion.indice--;actualizarProyeccion();return;}
@@ -668,7 +748,7 @@ function abrirSalida(){
   const url=new URL('proyeccion.html',RAIZ);url.searchParams.set('salida',proyeccion.token);
   if(!ventanaSalida||ventanaSalida.closed)ventanaSalida=window.open(url.href,'vida-proyeccion-'+proyeccion.token,'popup,width=1280,height=760');
   if(!ventanaSalida)return aviso('Permití la ventana emergente para abrir la proyección.',true);
-  enviarSalida();pintarControles();if(puedeControlar()&&!sinRed()&&window.__VA_DB_CONECTADA__!==false)mostrarQRControl();else if(sinRed())aviso('Proyectando sin conexión en esta PC.');
+  enviarSalida();pintarControles();if(proyeccion.tipo==='contenido'){proyeccion.reproduciendo=true;proyeccion.negro=false;actualizarProyeccion();return;}if(puedeControlar()&&!sinRed()&&window.__VA_DB_CONECTADA__!==false)mostrarQRControl();else if(sinRed())aviso('Proyectando sin conexión en esta PC.');
 }
 async function mostrarQRControl(){
   const d=dialogo('canQRControl','Controlar desde el teléfono',`<div class="can-qr-contenido"><canvas id="canQRCanvas" aria-label="QR para controlar la proyección" hidden></canvas><p id="canQREstado" role="status">Preparando el QR…</p><a id="canQREnlace" hidden target="_blank" rel="noopener">Abrir control del teléfono</a><p class="can-ayuda">Escaneá con el celular usando la misma cuenta. Solo verás la letra grande y Anterior / Siguiente.</p></div>`,`<button class="can-btn" data-solo-pc>Seguir solo desde la PC</button>`);d.querySelector('[data-solo-pc]').onclick=()=>d.close();d.showModal();
@@ -1086,7 +1166,7 @@ else if(document.documentElement.dataset.canControl!=='1'){
     }
     if(!puedeControlar()&&remoto){desconectarRemoto();if(proyeccion){proyeccion.negro=true;enviarSalida();}try{ventanaSalida?.close();}catch{}ventanaSalida=null;}
     if(puedeLeer())escuchar().catch(avisarAlmacenLocal);
-    if(!puedeLeer()){dejarEscucha?.();dejarEscucha=null;escuchaUid='';canciones=[];videos=[];importados=[];seleccion.clear();if(root){root.replaceChildren();delete root.dataset.rol;}document.documentElement.classList.remove('can-trabajo');}
+    if(!puedeLeer()){dejarEscucha?.();dejarEscucha=null;escuchaUid='';canciones=[];videos=[];importados=[];contenidoLista=[];contenidoActual=null;contenidoConfig=null;contenidoLocales.clear();seleccion.clear();if(root){root.replaceChildren();delete root.dataset.rol;}document.documentElement.classList.remove('can-trabajo');}
     else if(cambioCuenta&&root?.getClientRects().length)await mostrarCancionero();
     if(controlSolicitado&&puedeControlar()&&!abierto){abierto=true;try{await asegurarMesa();await escuchar();await conectarSesionRemota(controlSolicitado);}catch(e){toast(e.message);abierto=false;}}
   });
